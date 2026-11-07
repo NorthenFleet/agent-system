@@ -10,33 +10,12 @@
         <p>统一任务入口 · 审批后执行 · 异步协作与反馈</p>
       </div>
       <div class="header-actions">
+        <el-button type="primary" :icon="Promotion" @click="activeWorkspaceTab = 'create'">新建任务</el-button>
         <el-switch v-model="autoRefresh" active-text="自动刷新" />
         <el-button :icon="Refresh" :loading="loading" @click="refreshAll">刷新</el-button>
       </div>
     </header>
 
-    <section v-if="selectedMission && missionControlPoint" class="lifecycle-panel" aria-label="当前任务与下一步">
-      <p class="current-task-title" :title="selectedMission.title">{{ selectedMission.title }}</p>
-      <strong>{{ missionControlPoint.title }}</strong>
-      <p>{{ missionControlPoint.description }}</p>
-      <p>下一步：{{ missionControlPoint.action }}</p>
-      <a v-if="['awaiting_approval', 'waiting_feedback'].includes(selectedMission.status)" href="#mission-actions">前往审批与反馈</a>
-      <div v-if="selectedMission.artifacts?.length">
-        <strong>任务产物（{{ selectedMission.status === 'completed' ? '已完成' : '尚未完成最终验收' }}）</strong>
-        <div v-for="artifact in selectedMission.artifacts" :key="artifact.id" class="artifact-delivery">
-          {{ artifact.title || artifact.uri.split('/').pop() }}
-          <el-button size="small" :loading="artifactDownloads[artifactKey(artifact)]" @click="downloadArtifact(artifact)">下载文件</el-button>
-          <p>下载时核对登记版本；任务完成记录不代表文件当前仍可用。</p>
-          <details><summary>查看原交付记录</summary><p>{{ artifact.uri }}</p><p>登记 SHA256：{{ artifact.content_hash || '未登记' }}</p></details>
-          <div v-if="artifactErrors[artifactKey(artifact)]" role="alert" class="artifact-download-error">
-            <strong>下载未完成：{{ artifactErrors[artifactKey(artifact)] }}</strong>
-            <p>原交付记录保留。可重试下载；需要新版本时，准备重新交付任务，经新计划审批后执行。</p>
-            <el-button size="small" :disabled="draft.pending.value || !!newMission.objective.trim() || !!newMission.title.trim()" @click="prepareRedelivery(artifact)">准备重新交付任务</el-button>
-            <p v-if="newMission.objective.trim() || newMission.title.trim()">启动任务区已有草稿，请先处理现有草稿。</p>
-          </div>
-        </div>
-      </div>
-    </section>
     <details class="operations-details">
       <summary>查看团队统计与运行健康</summary>
     <section class="summary-strip">
@@ -137,10 +116,6 @@
     </section>
 
     </details>
-    <el-tabs v-model="activeWorkspaceTab" class="command-workshop-tabs">
-      <el-tab-pane label="工作坊" name="workshop" />
-    </el-tabs>
-
     <main class="workspace">
       <aside class="mission-column">
         <div class="panel-heading workbench-heading">
@@ -244,140 +219,90 @@
         </div>
       </aside>
 
-      <section class="mission-detail">
-        <section class="space-panel">
-          <div class="space-heading">
-            <div>
-              <strong>智能体空间</strong>
-              <span>{{ spaceGraph?.mission.title || '等待擎天柱接收任务' }}</span>
-            </div>
-            <div class="space-heading-meta">
-              <el-tag size="small" effect="plain" type="success">唯一入口：擎天柱</el-tag>
-              <el-tag size="small" effect="plain" :type="tagType(spaceGraph?.mission.status || '')">
-                {{ statusLabel(spaceGraph?.mission.status || 'received') }}
-              </el-tag>
-            </div>
+      <section class="workspace-content">
+        <el-tabs v-model="activeWorkspaceTab" class="command-workshop-tabs" aria-label="指挥中心内容分区" @tab-change="revealWorkspace">
+        <el-tab-pane label="任务执行" name="workshop">
+        <section v-show="activeWorkspaceTab === 'workshop'" class="workspace-pane mission-detail" data-workspace-panel="workshop" aria-label="任务执行">
+    <section v-if="selectedMission && missionControlPoint" class="lifecycle-panel" aria-label="当前任务与下一步">
+      <p class="current-task-title" :title="selectedMission.title">{{ selectedMission.title }}</p>
+      <strong>{{ missionControlPoint.title }}</strong>
+      <p>{{ missionControlPoint.description }}</p>
+      <p>下一步：{{ missionControlPoint.action }}</p>
+      <a v-if="['awaiting_approval', 'waiting_feedback'].includes(selectedMission.status)" href="#mission-actions">前往审批与反馈</a>
+      <div v-if="selectedMission.artifacts?.length" class="artifact-collection">
+        <strong>任务产物（{{ selectedMission.status === 'completed' ? '已完成' : '尚未完成最终验收' }}）</strong>
+        <div class="artifact-grid">
+        <div v-for="artifact in selectedMission.artifacts" :key="artifact.id" class="artifact-delivery">
+          {{ artifact.title || artifact.uri.split('/').pop() }}
+          <el-button size="small" :loading="artifactDownloads[artifactKey(artifact)]" @click="downloadArtifact(artifact)">下载文件</el-button>
+          <p>下载时核对登记版本；任务完成记录不代表文件当前仍可用。</p>
+          <details><summary>查看原交付记录</summary><p>{{ artifact.uri }}</p><p>登记 SHA256：{{ artifact.content_hash || '未登记' }}</p></details>
+          <div v-if="artifactErrors[artifactKey(artifact)]" role="alert" class="artifact-download-error">
+            <strong>下载未完成：{{ artifactErrors[artifactKey(artifact)] }}</strong>
+            <p>原交付记录保留。可重试下载；需要新版本时，准备重新交付任务，经新计划审批后执行。</p>
+            <el-button size="small" :disabled="draft.pending.value || !!newMission.objective.trim() || !!newMission.title.trim()" @click="prepareRedelivery(artifact)">准备重新交付任务</el-button>
+            <p v-if="newMission.objective.trim() || newMission.title.trim()">启动任务区已有草稿，请先处理现有草稿。</p>
           </div>
-          <div class="space-stage">
-            <div
-              v-for="lane in spaceGraph?.lanes || []"
-              :key="lane.id"
-              class="space-lane"
-              :class="`lane-${lane.id}`"
-            >
-              <span>{{ lane.label }}</span>
-            </div>
-            <span
-              v-for="edge in visibleSpaceEdges"
-              :key="edge.id"
-              class="space-edge"
-              :class="[{ active: edge.active }, `edge-${edge.type}`]"
-              :style="spaceEdgeStyle(edge)"
-            ></span>
-            <button
-              v-for="node in spaceNodes"
-              :key="node.id"
-              type="button"
-              class="space-node"
-              :class="[
-                `space-status-${spaceStatusTone(node.status)}`,
-                `space-lane-${node.lane}`,
-                { selected: selectedSpaceNode?.id === node.id, commander: node.is_commander }
-              ]"
-              :style="spaceNodeStyle(node)"
-              @click="selectSpaceNode(node.id)"
-            >
-              <span class="space-platform"></span>
-              <span class="space-avatar">{{ node.emoji || node.name.slice(0, 1) }}</span>
-              <span class="space-node-body">
-                <strong>{{ node.name }}</strong>
-                <small>{{ node.role || node.agent_id }}</small>
-              </span>
-              <span class="space-node-progress">
-                <span :style="{ width: `${Math.max(0, Math.min(node.progress, 100))}%` }"></span>
-              </span>
-            </button>
+        </div>
+        </div>
+      </div>
+    </section>
+          <div id="mission-actions" class="mission-actions">
+        <section v-if="selectedMission?.status === 'awaiting_approval'" class="action-panel approval-panel">
+          <div class="action-heading">
+            <el-icon><DocumentChecked /></el-icon>
+            <strong>计划待批准</strong>
           </div>
-          <div class="space-inspector">
-            <template v-if="selectedSpaceNode">
-              <div>
-                <strong>{{ selectedSpaceNode.name }}</strong>
-                <span>{{ selectedSpaceNode.role || selectedSpaceNode.agent_id }}</span>
-              </div>
-              <el-tag size="small" effect="plain" :type="spaceTagType(selectedSpaceNode.status)">
-                {{ spaceStatusLabel(selectedSpaceNode.status) }}
-              </el-tag>
-              <p>{{ selectedSpaceNode.current_task || (selectedSpaceNode.is_commander ? '负责拆分、分工、协同、验收与汇报' : '等待擎天柱分配任务') }}</p>
-              <small>
-                {{ selectedSpaceNode.is_commander ? '用户只通过擎天柱下达任务' : '该智能体仅接受擎天柱或上级编排调度' }}
-              </small>
-            </template>
+          <p>{{ selectedMission.plan?.summary }}</p>
+          <el-input
+            v-model="decisionComment"
+            type="textarea"
+            :rows="3"
+            placeholder="填写批准意见或调整要求"
+          />
+          <div class="action-buttons">
+            <el-button :loading="actionLoading" @click="rejectSelected">驳回重规划</el-button>
+            <el-button type="primary" :loading="actionLoading" @click="approveSelected">
+              批准并执行
+            </el-button>
           </div>
         </section>
 
-        <section class="agent-status-panel">
-          <header class="section-title">
-            <div>
-              <strong>全员状态</strong>
-              <span>随自动刷新同步 · {{ formatTime(spaceGraph?.updated_at) || '等待同步' }}</span>
-            </div>
-            <div class="agent-status-summary">
-              <span><b>{{ agentStatusSummary.working }}</b> 工作中</span>
-              <span><b>{{ agentStatusSummary.assigned }}</b> 已分配</span>
-              <span><b>{{ agentStatusSummary.blocked }}</b> 阻塞</span>
-              <span><b>{{ agentStatusSummary.idle }}</b> 待命</span>
-            </div>
-          </header>
-          <div class="agent-status-grid" role="table" aria-label="智能体工作状态">
-            <div class="agent-status-row head" role="row">
-              <span role="columnheader">智能体</span>
-              <span role="columnheader">状态</span>
-              <span role="columnheader">当前任务</span>
-              <span role="columnheader">项目</span>
-              <span role="columnheader">进度</span>
-              <span role="columnheader">更新时间</span>
-            </div>
-            <button
-              v-for="row in agentStatusRows"
-              :key="row.node.id"
-              type="button"
-              class="agent-status-row"
-              :class="{ selected: selectedSpaceNode?.id === row.node.id }"
-              role="row"
-              @click="selectSpaceNode(row.node.id)"
-            >
-              <span class="agent-cell identity" role="cell">
-                <i>{{ row.node.emoji || row.node.name.slice(0, 1) }}</i>
-                <span>
-                  <strong>{{ row.node.name }}</strong>
-                  <small>{{ row.node.role || row.node.agent_id }}</small>
-                </span>
-              </span>
-              <span role="cell">
-                <el-tag size="small" effect="plain" :type="spaceTagType(row.node.status)">
-                  {{ spaceStatusLabel(row.node.status) }}
-                </el-tag>
-              </span>
-              <span class="agent-cell task" role="cell" :title="row.currentTask">
-                {{ row.currentTask || (row.node.is_commander ? '统筹待接入任务' : '等待调度') }}
-                <small v-if="row.activeMissionCount > 1">关联 {{ row.activeMissionCount }} 项</small>
-              </span>
-              <span class="agent-cell project" role="cell" :title="row.projectName">{{ row.projectName }}</span>
-              <span class="agent-progress-cell" role="cell">
-                <el-progress
-                  :percentage="Math.max(0, Math.min(row.node.progress, 100))"
-                  :stroke-width="5"
-                  :show-text="false"
-                />
-                <small>{{ Math.max(0, Math.min(row.node.progress, 100)) }}%</small>
-              </span>
-              <span class="agent-cell time" role="cell">{{ formatTime(row.updatedAt) || '-' }}</span>
-            </button>
+        <section v-if="selectedMission?.status === 'waiting_feedback'" class="action-panel feedback-panel">
+          <div class="action-heading">
+            <el-icon><Warning /></el-icon>
+            <strong>需要反馈</strong>
           </div>
+          <p>{{ selectedMission.last_error || '执行遇到阻塞，请补充信息。' }}</p>
+          <el-input
+            v-model="feedbackText"
+            type="textarea"
+            :rows="4"
+            placeholder="补充范围、约束、凭据或处理意见"
+          />
+          <el-button
+            type="primary"
+            :loading="actionLoading"
+            :disabled="!feedbackText.trim()"
+            @click="sendFeedback(false)"
+          >
+            提交反馈并继续
+          </el-button>
+          <el-button :loading="actionLoading" :disabled="!feedbackText.trim()" @click="sendFeedback(true)">
+            反馈并重新规划
+          </el-button>
+          <p>需要修改已完成的内容时，选择重新规划；新计划需再次审批。</p>
         </section>
 
+          </div>
+          <nav v-if="selectedMission" class="mission-section-nav" aria-label="当前任务章节">
+            <a href="#mission-overview">任务目标</a>
+            <a href="#mission-governance">规范执行链</a>
+            <a v-if="selectedMission.plan" href="#mission-plan">执行计划</a>
+            <a href="#mission-events">任务动态</a>
+          </nav>
         <template v-if="selectedMission">
-          <div class="detail-heading">
+          <div id="mission-overview" class="detail-heading">
             <div>
               <div class="detail-title">
                 <h2>{{ selectedMission.title }}</h2>
@@ -398,12 +323,15 @@
             </el-button>
           </div>
 
-          <div class="objective-block">
-            <span class="block-label">目标</span>
+          <details :key="selectedMission.id" class="objective-block" :open="selectedMission.objective.length <= 240">
+            <summary>
+              <span class="block-label">任务目标与约束</span>
+              <span class="objective-preview">{{ compactText(selectedMission.objective, 110) }}</span>
+            </summary>
             <p>{{ selectedMission.objective }}</p>
-          </div>
+          </details>
 
-          <section class="governance-overview" aria-label="规范业务流进度">
+          <section id="mission-governance" class="governance-overview" aria-label="规范业务流进度">
             <div class="section-title governance-heading">
               <div>
                 <strong>规范执行链</strong>
@@ -491,7 +419,7 @@
             </div>
           </section>
 
-          <section v-if="selectedMission.plan" class="plan-block">
+          <section v-if="selectedMission.plan" id="mission-plan" class="plan-block">
             <div class="section-title">
               <div>
                 <strong>执行计划 V{{ selectedMission.plan_version }}</strong>
@@ -784,7 +712,7 @@
               <p v-for="(finding, index) in review.findings || []" :key="index">{{ finding.message }}</p>
             </article>
           </section>
-          <section class="timeline-block">
+          <section id="mission-events" class="timeline-block">
             <div class="section-title">
               <div>
                 <strong>任务动态</strong>
@@ -807,47 +735,146 @@
           </section>
         </template>
         <el-empty v-else description="选择一个任务查看执行详情" />
-      </section>
-
-      <aside id="mission-actions" class="optimus-column">
-        <section class="optimus-profile">
-          <div class="optimus-avatar">擎</div>
-          <div>
-            <strong>擎天柱</strong>
-            <span>总项目管理 · 唯一任务入口</span>
-          </div>
-          <span class="online-dot"></span>
         </section>
-
-        <section class="action-panel conversation-panel">
-          <div class="action-heading">
-            <el-icon><ChatLineRound /></el-icon>
-            <strong>最近会话分流</strong>
-            <el-tag size="small" effect="plain">{{ routedMessages.length }} 条</el-tag>
+        </el-tab-pane>
+        <el-tab-pane label="智能体团队" name="team">
+        <section v-show="activeWorkspaceTab === 'team'" class="workspace-pane team-workspace" data-workspace-panel="team" aria-label="智能体团队">
+        <section class="space-panel">
+          <div class="space-heading">
+            <div>
+              <strong>智能体空间</strong>
+              <span>{{ spaceGraph?.mission.title || '等待擎天柱接收任务' }}</span>
+            </div>
+            <div class="space-heading-meta">
+              <el-tag size="small" effect="plain" type="success">唯一入口：擎天柱</el-tag>
+              <el-tag size="small" effect="plain" :type="tagType(spaceGraph?.mission.status || '')">
+                {{ statusLabel(spaceGraph?.mission.status || 'received') }}
+              </el-tag>
+            </div>
           </div>
-          <div v-if="!routedMessages.length" class="memory-empty">暂无会话记录</div>
-          <div v-else class="routed-message-list">
-            <article
-              v-for="message in routedMessages.slice(0, 8)"
-              :key="message.id"
-              class="routed-message-row"
+          <div class="space-stage">
+            <div
+              v-for="lane in spaceGraph?.lanes || []"
+              :key="lane.id"
+              class="space-lane"
+              :class="`lane-${lane.id}`"
             >
-              <div class="routed-message-head">
-                <el-tag size="small" effect="plain" :type="intentTagType(message.intent_type)">
-                  {{ intentLabel(message.intent_type) }}
-                </el-tag>
-                <span>{{ formatTime(message.created_at) }}</span>
+              <span>{{ lane.label }}</span>
+            </div>
+            <span
+              v-for="edge in visibleSpaceEdges"
+              :key="edge.id"
+              class="space-edge"
+              :class="[{ active: edge.active }, `edge-${edge.type}`]"
+              :style="spaceEdgeStyle(edge)"
+            ></span>
+            <button
+              v-for="node in spaceNodes"
+              :key="node.id"
+              type="button"
+              class="space-node"
+              :class="[
+                `space-status-${spaceStatusTone(node.status)}`,
+                `space-lane-${node.lane}`,
+                { selected: selectedSpaceNode?.id === node.id, commander: node.is_commander }
+              ]"
+              :style="spaceNodeStyle(node)"
+              @click="selectSpaceNode(node.id)"
+            >
+              <span class="space-platform"></span>
+              <span class="space-avatar">{{ node.emoji || node.name.slice(0, 1) }}</span>
+              <span class="space-node-body">
+                <strong>{{ node.name }}</strong>
+                <small>{{ node.role || node.agent_id }}</small>
+              </span>
+              <span class="space-node-progress">
+                <span :style="{ width: `${Math.max(0, Math.min(node.progress, 100))}%` }"></span>
+              </span>
+            </button>
+          </div>
+          <div class="space-inspector">
+            <template v-if="selectedSpaceNode">
+              <div>
+                <strong>{{ selectedSpaceNode.name }}</strong>
+                <span>{{ selectedSpaceNode.role || selectedSpaceNode.agent_id }}</span>
               </div>
-              <p>{{ compactText(message.content, 180) }}</p>
-              <small>{{ compactText(message.intent_reason, 150) }}</small>
-              <div v-if="message.response" class="routed-response">
-                <strong>擎天柱</strong>
-                <p>{{ compactText(message.response.content, 180) }}</p>
-              </div>
-            </article>
+              <el-tag size="small" effect="plain" :type="spaceTagType(selectedSpaceNode.status)">
+                {{ spaceStatusLabel(selectedSpaceNode.status) }}
+              </el-tag>
+              <p>{{ selectedSpaceNode.current_task || (selectedSpaceNode.is_commander ? '负责拆分、分工、协同、验收与汇报' : '等待擎天柱分配任务') }}</p>
+              <small>
+                {{ selectedSpaceNode.is_commander ? '用户只通过擎天柱下达任务' : '该智能体仅接受擎天柱或上级编排调度' }}
+              </small>
+            </template>
           </div>
         </section>
 
+        <section class="agent-status-panel">
+          <header class="section-title">
+            <div>
+              <strong>全员状态</strong>
+              <span>随自动刷新同步 · {{ formatTime(spaceGraph?.updated_at) || '等待同步' }}</span>
+            </div>
+            <div class="agent-status-summary">
+              <span><b>{{ agentStatusSummary.working }}</b> 工作中</span>
+              <span><b>{{ agentStatusSummary.assigned }}</b> 已分配</span>
+              <span><b>{{ agentStatusSummary.blocked }}</b> 阻塞</span>
+              <span><b>{{ agentStatusSummary.idle }}</b> 待命</span>
+            </div>
+          </header>
+          <div class="agent-status-grid" role="table" aria-label="智能体工作状态">
+            <div class="agent-status-row head" role="row">
+              <span role="columnheader">智能体</span>
+              <span role="columnheader">状态</span>
+              <span role="columnheader">当前任务</span>
+              <span role="columnheader">项目</span>
+              <span role="columnheader">进度</span>
+              <span role="columnheader">更新时间</span>
+            </div>
+            <button
+              v-for="row in agentStatusRows"
+              :key="row.node.id"
+              type="button"
+              class="agent-status-row"
+              :class="{ selected: selectedSpaceNode?.id === row.node.id }"
+              role="row"
+              @click="selectSpaceNode(row.node.id)"
+            >
+              <span class="agent-cell identity" role="cell">
+                <i>{{ row.node.emoji || row.node.name.slice(0, 1) }}</i>
+                <span>
+                  <strong>{{ row.node.name }}</strong>
+                  <small>{{ row.node.role || row.node.agent_id }}</small>
+                </span>
+              </span>
+              <span role="cell">
+                <el-tag size="small" effect="plain" :type="spaceTagType(row.node.status)">
+                  {{ spaceStatusLabel(row.node.status) }}
+                </el-tag>
+              </span>
+              <span class="agent-cell task" role="cell" :title="row.currentTask">
+                {{ row.currentTask || (row.node.is_commander ? '统筹待接入任务' : '等待调度') }}
+                <small v-if="row.activeMissionCount > 1">关联 {{ row.activeMissionCount }} 项</small>
+              </span>
+              <span class="agent-cell project" role="cell" :title="row.projectName">{{ row.projectName }}</span>
+              <span class="agent-progress-cell" role="cell">
+                <el-progress
+                  :percentage="Math.max(0, Math.min(row.node.progress, 100))"
+                  :stroke-width="5"
+                  :show-text="false"
+                />
+                <small>{{ Math.max(0, Math.min(row.node.progress, 100)) }}%</small>
+              </span>
+              <span class="agent-cell time" role="cell">{{ formatTime(row.updatedAt) || '-' }}</span>
+            </button>
+          </div>
+        </section>
+
+        </section>
+        </el-tab-pane>
+        <el-tab-pane label="上下文与记忆" name="knowledge">
+        <section v-show="activeWorkspaceTab === 'knowledge'" class="workspace-pane knowledge-workspace" data-workspace-panel="knowledge" aria-label="上下文与记忆">
+          <el-empty v-if="!selectedMission?.planning_context" description="当前任务暂无背景上下文快照" />
         <section v-if="selectedMission?.planning_context" class="action-panel context-panel">
           <div class="action-heading">
             <el-icon><Connection /></el-icon>
@@ -955,50 +982,67 @@
           </p>
         </section>
 
-        <section v-if="selectedMission?.status === 'awaiting_approval'" class="action-panel approval-panel">
+        </section>
+        </el-tab-pane>
+        <el-tab-pane label="会话记录" name="conversations">
+        <section v-show="activeWorkspaceTab === 'conversations'" class="workspace-pane conversations-workspace" data-workspace-panel="conversations" aria-label="会话记录">
+        <section class="action-panel conversation-panel">
           <div class="action-heading">
-            <el-icon><DocumentChecked /></el-icon>
-            <strong>计划待批准</strong>
+            <el-icon><ChatLineRound /></el-icon>
+            <strong>最近会话分流</strong>
+            <el-tag size="small" effect="plain">{{ routedMessages.length }} 条</el-tag>
           </div>
-          <p>{{ selectedMission.plan?.summary }}</p>
-          <el-input
-            v-model="decisionComment"
-            type="textarea"
-            :rows="3"
-            placeholder="填写批准意见或调整要求"
-          />
-          <div class="action-buttons">
-            <el-button :loading="actionLoading" @click="rejectSelected">驳回重规划</el-button>
-            <el-button type="primary" :loading="actionLoading" @click="approveSelected">
-              批准并执行
-            </el-button>
+          <div v-if="!routedMessages.length" class="memory-empty">暂无会话记录</div>
+          <div v-else class="routed-message-list">
+            <article
+              v-for="message in routedMessages.slice(0, 8)"
+              :key="message.id"
+              class="routed-message-row"
+            >
+              <div class="routed-message-head">
+                <el-tag size="small" effect="plain" :type="intentTagType(message.intent_type)">
+                  {{ intentLabel(message.intent_type) }}
+                </el-tag>
+                <span>{{ formatTime(message.created_at) }}</span>
+              </div>
+              <p>{{ compactText(message.content, 180) }}</p>
+              <small>{{ compactText(message.intent_reason, 150) }}</small>
+              <div v-if="message.response" class="routed-response">
+                <strong>擎天柱</strong>
+                <p>{{ compactText(message.response.content, 180) }}</p>
+              </div>
+            </article>
           </div>
         </section>
 
-        <section v-if="selectedMission?.status === 'waiting_feedback'" class="action-panel feedback-panel">
+        <section v-if="selectedMission?.messages?.length" class="message-panel">
           <div class="action-heading">
-            <el-icon><Warning /></el-icon>
-            <strong>需要反馈</strong>
+            <el-icon><ChatLineRound /></el-icon>
+            <strong>关联对话</strong>
           </div>
-          <p>{{ selectedMission.last_error || '执行遇到阻塞，请补充信息。' }}</p>
-          <el-input
-            v-model="feedbackText"
-            type="textarea"
-            :rows="4"
-            placeholder="补充范围、约束、凭据或处理意见"
-          />
-          <el-button
-            type="primary"
-            :loading="actionLoading"
-            :disabled="!feedbackText.trim()"
-            @click="sendFeedback(false)"
-          >
-            提交反馈并继续
-          </el-button>
-          <el-button :loading="actionLoading" :disabled="!feedbackText.trim()" @click="sendFeedback(true)">
-            反馈并重新规划
-          </el-button>
-          <p>需要修改已完成的内容时，选择重新规划；新计划需再次审批。</p>
+          <div class="message-list">
+            <div
+              v-for="message in selectedMission.messages.slice(-6)"
+              :key="message.id"
+              class="message-row"
+              :class="message.direction"
+            >
+              <span>{{ message.direction === 'inbound' ? '用户' : '擎天柱' }}</span>
+              <p>{{ compactText(message.content, 220) }}</p>
+            </div>
+          </div>
+        </section>
+        </section>
+        </el-tab-pane>
+        <el-tab-pane label="新建任务" name="create">
+        <section v-show="activeWorkspaceTab === 'create'" class="workspace-pane creation-workspace" data-workspace-panel="create" aria-label="新建任务">
+        <section class="optimus-profile">
+          <div class="optimus-avatar">擎</div>
+          <div>
+            <strong>擎天柱</strong>
+            <span>总项目管理 · 唯一任务入口</span>
+          </div>
+          <span class="online-dot"></span>
         </section>
 
         <section id="new-mission-form" class="action-panel command-panel">
@@ -1046,30 +1090,16 @@
           <el-button v-if="!draft.pending.value" :disabled="creating" @click="draft.discard(); submissionNotice = ''">清空草稿</el-button>
         </section>
 
-        <section v-if="selectedMission?.messages?.length" class="message-panel">
-          <div class="action-heading">
-            <el-icon><ChatLineRound /></el-icon>
-            <strong>关联对话</strong>
-          </div>
-          <div class="message-list">
-            <div
-              v-for="message in selectedMission.messages.slice(-6)"
-              :key="message.id"
-              class="message-row"
-              :class="message.direction"
-            >
-              <span>{{ message.direction === 'inbound' ? '用户' : '擎天柱' }}</span>
-              <p>{{ compactText(message.content, 220) }}</p>
-            </div>
-          </div>
         </section>
-      </aside>
+        </el-tab-pane>
+        </el-tabs>
+      </section>
     </main>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import {
   ChatLineRound,
@@ -1127,13 +1157,15 @@ const artifactDownloads = reactive<Record<string, boolean>>({})
 function artifactKey(artifact: CommandCenterArtifact) {
   return `${selectedMission.value?.id}:${artifact.id}:${artifact.content_hash || ''}`
 }
-function prepareRedelivery(artifact: CommandCenterArtifact) {
+async function prepareRedelivery(artifact: CommandCenterArtifact) {
   const mission = selectedMission.value
   if (!mission || draft.pending.value || newMission.objective.trim() || newMission.title.trim()) return
   newMission.title = `重新交付：${artifact.title || artifact.uri.split('/').pop()}`
   newMission.project_id = mission.project_id || ''
   newMission.mission_type = mission.mission_type === 'document' ? 'document' : 'software'
   newMission.objective = `重新交付任务 ${mission.id} 的产物 ${artifact.id}。\n原路径：${artifact.uri}\n原登记 SHA256：${artifact.content_hash || '未登记'}\n下载失败原因：${artifactErrors[artifactKey(artifact)]}\n保留原文件与原证据；先只读核实原因，再提出新版本交付计划，审批后执行。新文件使用独立路径，登记实际内容哈希并重新验收。`
+  activeWorkspaceTab.value = 'create'
+  await nextTick()
   document.getElementById('new-mission-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   ElMessage.info('已准备草稿，请核对项目和目标后提交；尚未启动任务')
 }
@@ -1853,9 +1885,16 @@ async function refreshAll(silent = false) {
 }
 
 async function selectMission(missionId: string) {
+  activeWorkspaceTab.value = 'workshop'
   selectedMissionId.value = missionId
   await refreshSelected()
   await refreshSpace()
+  await revealWorkspace()
+}
+
+async function revealWorkspace() {
+  await nextTick()
+  document.querySelector('.workspace-content')?.scrollIntoView?.({ block: 'start' })
 }
 
 async function createMission() {
@@ -1881,6 +1920,7 @@ async function createMission() {
     selectedMissionId.value = response.mission.id
     ElMessage.success('任务已交给擎天柱，正在生成审批计划')
     await refreshAll(true)
+    activeWorkspaceTab.value = 'workshop'
   } catch {
     submissionNotice.value = '提交或状态刷新未完成。请先核对任务列表；保留原草稿内容重试会复用同一次提交，修改内容或丢弃草稿后则视为新任务。'
   } finally {
@@ -2259,7 +2299,7 @@ onBeforeUnmount(() => {
 
 .summary-strip {
   display: grid;
-  grid-template-columns: repeat(9, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   border: 1px solid var(--line-color);
   background: var(--panel-bg);
   margin-bottom: 10px;
@@ -2322,14 +2362,17 @@ onBeforeUnmount(() => {
 
 .command-workshop-tabs {
   min-width: 0;
-  padding: 0 14px;
-  border: 1px solid var(--line-color);
-  border-bottom: 0;
-  background: var(--panel-bg);
 }
 
 .command-workshop-tabs :deep(.el-tabs__header) {
+  position: sticky;
+  top: 0;
+  z-index: 10;
   margin: 0;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line-color);
+  border-radius: 10px 10px 0 0;
+  background: var(--panel-bg);
 }
 
 .command-workshop-tabs :deep(.el-tabs__nav-wrap::after) {
@@ -2349,7 +2392,7 @@ onBeforeUnmount(() => {
 }
 
 .command-workshop-tabs :deep(.el-tabs__content) {
-  display: none;
+  overflow: visible;
 }
 
 .summary-item {
@@ -2396,25 +2439,66 @@ onBeforeUnmount(() => {
 
 .workspace {
   display: grid;
-  grid-template-columns: minmax(250px, 320px) minmax(520px, 1fr) minmax(280px, 340px);
-  min-height: calc(100vh - 235px);
-  border: 1px solid var(--line-color);
-  background: var(--panel-bg);
-}
-
-.mission-column,
-.optimus-column {
-  min-width: 0;
-  background: #161b22;
+  grid-template-columns: 248px minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
 }
 
 .mission-column {
-  border-right: 1px solid var(--line-color);
+  position: sticky;
+  top: 14px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-height: calc(100dvh - 90px);
+  border: 1px solid var(--line-color);
+  border-radius: 10px;
+  background: var(--panel-bg);
 }
 
-.optimus-column {
-  border-left: 1px solid var(--line-color);
-  padding: 14px;
+.workspace-content {
+  min-width: 0;
+  scroll-margin-top: 14px;
+  border: 1px solid var(--line-color);
+  border-radius: 10px;
+  background: var(--panel-bg);
+}
+
+.workspace-pane {
+  min-width: 0;
+  padding: 20px;
+  overflow-wrap: anywhere;
+}
+
+.mission-section-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.mission-section-nav a {
+  padding: 6px 10px;
+  border: 1px solid var(--line-color);
+  border-radius: 6px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.mission-section-nav a:hover,
+.mission-section-nav a:focus-visible {
+  color: var(--view-color);
+  border-color: var(--view-color);
+}
+
+#mission-overview,
+#mission-governance,
+#mission-plan,
+#mission-events,
+#new-mission-form,
+#mission-actions {
+  scroll-margin-top: 64px;
 }
 
 .panel-heading,
@@ -2488,9 +2572,11 @@ onBeforeUnmount(() => {
 
 
 .mission-list {
-  max-height: calc(100vh - 291px);
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   padding: 8px;
+  scrollbar-gutter: stable;
 }
 
 .mission-item {
@@ -2601,10 +2687,7 @@ onBeforeUnmount(() => {
 }
 
 .mission-detail {
-  min-width: 0;
-  padding: 18px;
-  overflow-y: auto;
-  max-height: calc(100vh - 235px);
+  overflow: visible;
 }
 
 .space-panel {
@@ -2886,6 +2969,10 @@ onBeforeUnmount(() => {
   gap: 8px;
 }
 
+.section-title .agent-status-summary {
+  flex-direction: row;
+}
+
 .agent-status-summary span {
   display: inline-flex;
   align-items: center;
@@ -2905,15 +2992,17 @@ onBeforeUnmount(() => {
 .agent-status-grid {
   display: grid;
   min-width: 0;
+  overflow-x: auto;
   border-top: 1px solid var(--line-color);
 }
 
 .agent-status-row {
   display: grid;
-  grid-template-columns: minmax(150px, 1.05fr) 86px minmax(190px, 1.5fr) minmax(120px, .85fr) 92px 112px;
+  grid-template-columns: minmax(140px, 1.05fr) 78px minmax(180px, 1.5fr) minmax(110px, .85fr) 80px 100px;
   gap: 12px;
   align-items: center;
   min-width: 0;
+  min-width: 760px;
   min-height: 46px;
   padding: 8px 0;
   border: 0;
@@ -3023,8 +3112,13 @@ onBeforeUnmount(() => {
 
 .detail-title {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
+}
+
+.detail-title .el-tag {
+  flex-shrink: 0;
 }
 
 .detail-heading h2 {
@@ -3038,12 +3132,24 @@ onBeforeUnmount(() => {
 }
 
 .objective-block {
-  display: grid;
-  grid-template-columns: 64px minmax(0, 1fr);
-  gap: 14px;
   padding: 16px 0;
   border-bottom: 1px solid var(--line-color);
 }
+
+.objective-block summary {
+  cursor: pointer;
+  color: var(--view-color);
+}
+
+.objective-preview {
+  display: block;
+  margin-top: 8px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.objective-block[open] .objective-preview { display: none; }
 
 .block-label {
   color: var(--text-secondary);
@@ -3052,7 +3158,8 @@ onBeforeUnmount(() => {
 }
 
 .objective-block p {
-  margin: 0;
+  margin: 12px 0 0;
+  font-size: 14px;
   line-height: 1.7;
   white-space: pre-wrap;
 }
@@ -3159,8 +3266,8 @@ onBeforeUnmount(() => {
 
 .lifecycle-track {
   display: grid;
-  grid-template-columns: repeat(8, minmax(96px, 1fr));
-  overflow-x: auto;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
   padding: 2px 1px 10px;
 }
 
@@ -3172,30 +3279,12 @@ onBeforeUnmount(() => {
   gap: 4px;
   padding: 9px 9px 9px 12px;
   border: 1px solid var(--line-color);
-  border-right: 0;
+  border-radius: 6px;
   background: #0d1117;
 }
 
 .lifecycle-stage:last-child {
   border-right: 1px solid var(--line-color);
-}
-
-.lifecycle-stage::after {
-  content: '';
-  position: absolute;
-  z-index: 2;
-  top: 21px;
-  right: -5px;
-  width: 8px;
-  height: 8px;
-  border-top: 1px solid #484f58;
-  border-right: 1px solid #484f58;
-  background: #0d1117;
-  transform: rotate(45deg);
-}
-
-.lifecycle-stage:last-child::after {
-  display: none;
 }
 
 .stage-marker {
@@ -3441,11 +3530,13 @@ onBeforeUnmount(() => {
 }
 
 .step-head {
+  flex-wrap: wrap;
   justify-content: flex-start;
   min-width: 0;
 }
 
 .step-head strong {
+  flex: 1 1 100%;
   font-size: 13px;
 }
 
@@ -3862,8 +3953,8 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: 7px;
-  max-height: 360px;
-  overflow-y: auto;
+  max-height: none;
+  overflow: visible;
 }
 
 .routed-message-row {
@@ -3923,8 +4014,8 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-height: 430px;
-  overflow-y: auto;
+  max-height: none;
+  overflow: visible;
 }
 
 .memory-candidate-row {
@@ -4052,33 +4143,43 @@ onBeforeUnmount(() => {
   }
 
   .summary-strip {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 
-  .summary-item:nth-child(-n + 4) {
+  .summary-item:nth-child(-n + 5) {
     border-bottom: 1px solid var(--line-color);
   }
 
-  .summary-item:nth-child(4n) {
-    border-right: 0;
-  }
+  .summary-item:nth-child(5n) { border-right: 0; }
 
   .workspace {
-    grid-template-columns: 260px minmax(480px, 1fr);
+    grid-template-columns: 230px minmax(0, 1fr);
+    gap: 12px;
   }
 
-  .optimus-column {
+  .page-header {
+    flex-wrap: wrap;
+  }
+
+  .workspace-pane { padding: 16px; }
+
+  .control-point {
+    grid-template-columns: 30px minmax(0, 1fr);
+  }
+
+  .control-next-action {
     grid-column: 1 / -1;
+    padding: 9px 0 0;
     border-top: 1px solid var(--line-color);
     border-left: 0;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 16px;
   }
 
-  .optimus-profile {
-    grid-column: 1 / -1;
+  .governance-heading,
+  .agent-status-panel > .section-title {
+    flex-wrap: wrap;
   }
+
+  .trace-identity { justify-content: flex-start; }
 
   .space-stage {
     height: 390px;
@@ -4098,14 +4199,6 @@ onBeforeUnmount(() => {
 
   .space-node.commander .space-platform {
     width: 108px;
-  }
-
-  .agent-status-row {
-    grid-template-columns: minmax(140px, 1fr) 82px minmax(180px, 1.3fr) minmax(100px, .75fr) 86px;
-  }
-
-  .agent-status-row > span:nth-child(6) {
-    display: none;
   }
 
   .governance-metrics {
@@ -4159,18 +4252,23 @@ onBeforeUnmount(() => {
   }
 
   .mission-column {
-    border-right: 0;
-    border-bottom: 1px solid var(--line-color);
+    position: static;
+    max-height: 440px;
+    margin-bottom: 12px;
   }
 
-  .mission-list,
-  .mission-detail {
-    max-height: none;
-  }
+  .workspace-pane { padding: 14px; }
 
-  .optimus-column {
-    display: block;
-  }
+  .header-actions { flex-wrap: wrap; gap: 8px; }
+  .title-row { flex-wrap: wrap; }
+  .page-header h1 { font-size: 20px; }
+  .command-workshop-tabs :deep(.el-tabs__header) { padding: 0 10px; }
+  .lifecycle-track { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .detail-heading { flex-wrap: wrap; }
+  .objective-block { grid-template-columns: 1fr; gap: 8px; }
+  .governance-heading { flex-direction: column; }
+  .ledger-task-row { grid-template-columns: minmax(0, 1fr); }
+  .ledger-task-row > div:last-child { flex-wrap: wrap; }
 
   .space-heading {
     display: grid;
@@ -4209,6 +4307,7 @@ onBeforeUnmount(() => {
   }
 
   .agent-status-row {
+    min-width: 0;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 8px;
     padding: 10px 0;
@@ -4257,6 +4356,75 @@ onBeforeUnmount(() => {
 
   .governance-metrics > div:nth-child(2n) { border-right: 0; }
   .governance-metrics > div:nth-last-child(-n + 2) { border-bottom: 0; }
+}
+
+.artifact-collection {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-color);
+}
+
+.artifact-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.artifact-grid .artifact-delivery {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--line-color);
+  border-radius: 8px;
+  background: var(--panel-bg);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.artifact-grid .artifact-delivery > p {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.artifact-delivery summary { cursor: pointer; color: var(--view-color); }
+
+.mission-actions:empty { display: none; }
+.mission-actions .action-panel {
+  margin-bottom: 16px;
+  padding: 16px;
+  border: 1px solid var(--view-color-border);
+  border-radius: 8px;
+  background: var(--view-color-soft);
+}
+
+.creation-workspace { max-width: 860px; }
+.creation-workspace .command-panel { border-bottom: 0; }
+.creation-workspace .command-panel > .el-button { max-width: 360px; display: block; margin-top: 10px; }
+.creation-workspace :deep(.el-select) { width: 100%; }
+.creation-workspace :deep(.el-segmented) { max-width: 360px; }
+.knowledge-workspace .action-panel,
+.conversations-workspace .action-panel { padding-top: 0; }
+.knowledge-workspace .memory-panel { padding-top: 20px; }
+.memory-candidate-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 12px; }
+.routed-message-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 12px; }
+.routed-message-row { min-width: 0; }
+
+@media (min-width: 821px) and (max-width: 1050px) {
+  .workspace { grid-template-columns: 210px minmax(0, 1fr); }
+  .command-workshop-tabs :deep(.el-tabs__item) { padding: 0 12px; }
+}
+
+@media (min-width: 821px) {
+  .summary-item:nth-child(-n + 5) { border-bottom: 1px solid var(--line-color); }
+  .summary-item:nth-child(5n) { border-right: 0; }
+}
+
+@media (max-width: 820px) {
+  .summary-item { border-bottom: 1px solid var(--line-color); padding: 0 12px; }
+  .summary-item:nth-child(5n) { border-right: 1px solid var(--line-color); }
+  .summary-item:nth-child(2n) { border-right: 0; }
+  .summary-item:nth-last-child(-n + 2) { border-bottom: 0; }
+  .artifact-grid { grid-template-columns: 1fr; }
 }
 </style>
 
