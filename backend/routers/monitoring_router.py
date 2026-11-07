@@ -16,6 +16,7 @@ from sqlalchemy import func as sql_func
 from datetime import datetime, timezone, timedelta
 from typing import Optional, Dict, Any, List
 
+from services.agent_monitoring_projection import merge_configured_agents, execution_activities
 from database import get_db
 from models.v2_models import AgentHeartbeat, Agent, Task, AgentDispatch
 from routers.auth_router import get_current_user, require_role
@@ -241,8 +242,8 @@ def get_monitoring_agents(
 
     for hb in rows:
         display_status = _compute_display_status(hb.heartbeat_at.isoformat())
-        if display_status == "online" and hb.status == "busy":
-            display_status = "busy"
+        if display_status == "online" and hb.status in {"busy", "idle", "offline", "error", "unknown"}:
+            display_status = hb.status
 
         seconds_ago = 0.0
         hb_time = hb.heartbeat_at
@@ -291,6 +292,8 @@ def get_monitoring_agents(
                 "avatar_url": info.get("avatar_url"),
                 "metadata": {},
             })
+
+    agents = merge_configured_agents(agents, activities=execution_activities(_user))
 
     # 状态筛选
     if status_filter:

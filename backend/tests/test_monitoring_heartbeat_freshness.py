@@ -20,3 +20,17 @@ def test_busy_cannot_override_expired_heartbeat(age, expected):
     ]
     result = get_monitoring_agents(status_filter=None, _user={}, db=db)
     assert result["agents"][0]["status"] == expected
+
+
+@pytest.mark.parametrize('raw', ['idle', 'offline', 'error', 'unknown'])
+def test_fresh_heartbeat_preserves_explicit_sender_state(raw):
+    db = MagicMock()
+    db.query.return_value.all.return_value = []
+    db.query.return_value.join.return_value.order_by.return_value.all.return_value = [
+        SimpleNamespace(agent_id='probe', agent_name='probe', status=raw,
+                        heartbeat_at=datetime.now(timezone.utc), current_task=None,
+                        cpu_usage=None, memory_usage=None, task_queue_len=0, extra_data={})
+    ]
+    result = get_monitoring_agents(status_filter=None, _user={}, db=db)
+    probe = next(a for a in result['agents'] if a['agent_id']=='probe')
+    assert probe['status'] == raw

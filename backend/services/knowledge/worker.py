@@ -107,7 +107,9 @@ def reconcile_runs(service, work_runs):
     for job in refs:
         run = work_runs.get(job["work_run_id"])
         target = {"awaiting_review": "review", "completed": "completed", "failed": "failed", "cancelled": "cancelled"}[job["stage"]]
-        if run["status"] == target or run["status"] in {"completed", "failed", "cancelled"}:
+        if run["status"] in {"completed", "failed", "cancelled"}:
+            continue
+        if run["status"] == target and not (target == "review" and run.get("lease_expires_at")):
             continue
         if run["status"] == "claimed":
             work_runs.transition(run["id"], "running", actor="knowledge-ingestor")

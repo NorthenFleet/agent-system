@@ -163,6 +163,8 @@
       />
     </div>
 
+    <el-alert title="名单来自智能体组织配置；在线状态以真实心跳为准，未上报不代表在线。" type="info" :closable="false" />
+
     <!-- Agent 实时状态卡片 -->
     <div class="section-header">
       <h2>🤖 Agent 实时状态</h2>
@@ -236,7 +238,7 @@
 
           <!-- 当前任务 -->
           <div class="card-section task-section" v-if="agent.current_task">
-            <div class="section-label">📋 当前任务</div>
+            <div class="section-label">📋 当前任务 <span v-if="agent.execution_status === 'running'">· 执行中（任务记录）</span></div>
             <div class="section-value task-text">{{ agent.current_task }}</div>
           </div>
 
@@ -592,7 +594,9 @@ function statusLabel(status: string): string {
     busy: '忙碌',
     idle: '空闲',
     offline: '离线',
-    unknown: '未知'
+    unknown: '未上报',
+    error: '异常',
+    timeout: '心跳超时'
   }
   return map[status] || status
 }
@@ -656,7 +660,7 @@ function releaseHistoryType(status: string): 'success' | 'warning' | 'danger' | 
 }
 
 function heartbeatAgeText(age: number | null): string {
-  if (age == null) return ''
+  if (age == null) return '未上报心跳'
   if (age < 60) return `${Math.round(age)}s前`
   if (age < 3600) return `${Math.round(age / 60)}m前`
   return `${(age / 3600).toFixed(1)}h前`

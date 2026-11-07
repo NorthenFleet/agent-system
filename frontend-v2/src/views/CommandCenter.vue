@@ -120,7 +120,7 @@
         <strong :class="{ danger: productionHealth.work_runs.expired_active_leases > 0 }">
           {{ productionHealth.work_runs.expired_active_leases }} 个过期
         </strong>
-        <small>活跃 {{ productionHealth.work_runs.active }} · 重试 {{ productionHealth.work_runs.retry_attempts }}</small>
+        <small>执行中 {{ productionHealth.work_runs.active }} · 待人工审核 {{ productionHealth.work_runs.waiting_for_review || 0 }} · 重试 {{ productionHealth.work_runs.retry_attempts }}</small>
       </div>
       <div>
         <span>流程检查点</span>

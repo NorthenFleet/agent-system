@@ -236,7 +236,7 @@ class TestMonitoringAgents:
             assert a["status"] == "online"
 
     def test_agents_includes_unregistered(self):
-        """注册但无心跳的 Agent 也出现在结果中 (status=offline)"""
+        """配置角色无心跳时仍可见，连接状态为 unknown"""
         token, client = _login()
         db = get_session()
         _seed_agents(db)
@@ -247,7 +247,7 @@ class TestMonitoringAgents:
         agents = resp.json()["agents"]
         mich = [a for a in agents if a["agent_id"] == "michelangelo"]
         assert len(mich) == 1
-        assert mich[0]["status"] == "offline"
+        assert mich[0]["status"] == "unknown"
         assert mich[0]["last_heartbeat"] is None
 
 

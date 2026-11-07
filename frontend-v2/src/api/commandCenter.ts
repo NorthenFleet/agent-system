@@ -427,6 +427,7 @@ export interface CommandCenterProductionHealth {
     backend: string
     total: number
     active: number
+    waiting_for_review?: number
     expired_active_leases: number
     retry_attempts: number
     failed: number

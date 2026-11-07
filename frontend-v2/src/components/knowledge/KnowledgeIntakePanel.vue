@@ -89,7 +89,7 @@ const file = ref<File | null>(null), concept = ref(''), question = ref(''), reas
 const change = ref<api.ChangeSet | null>(null), answer = ref<api.Answer | null>(null)
 const detail = ref<{ title: string; text: string } | null>(null)
 const error = ref(''), message = ref(''), busy = ref(false)
-const tabs = [{ id: 'jobs', label: '资料入库' }, { id: 'changes', label: '待审核' }, { id: 'pages', label: '知识页' }, { id: 'query', label: '引用查询' }, { id: 'maintenance', label: '知识维护' }, { id: 'context', label: '上下文对照' }, { id: 'operations', label: '成果与运行' }]
+const tabs = [{ id: 'jobs', label: '资料入库' }, { id: 'changes', label: '审核记录' }, { id: 'pages', label: '知识页' }, { id: 'query', label: '引用查询' }, { id: 'maintenance', label: '知识维护' }, { id: 'context', label: '上下文对照' }, { id: 'operations', label: '成果与运行' }]
 let generation = 0, alive = true, timer: ReturnType<typeof setInterval> | undefined
 let fileKey = api.newRequestKey()
 const keys = new Map<string, string>()

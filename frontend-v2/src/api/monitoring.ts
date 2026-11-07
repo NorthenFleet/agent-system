@@ -5,7 +5,7 @@ import apiClient from './client'
 export interface MonitoringAgent {
   agent_id: string
   agent_name: string
-  status: 'online' | 'busy' | 'idle' | 'timeout' | 'offline'
+  status: 'online' | 'busy' | 'idle' | 'timeout' | 'offline' | 'unknown' | 'error'
   cpu_usage: number | null
   memory_usage: number | null
   last_heartbeat: string | null
@@ -13,6 +13,10 @@ export interface MonitoringAgent {
   seconds_ago?: number | null
   current_task: string | null
   health: 'healthy' | 'warning' | 'critical' | 'offline'
+  execution_status?: string
+  execution_observed_at?: string
+  configured?: boolean
+  status_source?: 'heartbeat' | 'not_reported'
   health_score?: number
 }
 

@@ -101,49 +101,9 @@ def get_live_agents(
     _user: dict = Depends(get_current_user),
     svc: AgentService = Depends(get_agent_service),
 ):
-    cache_key = "v2:agents:live"
-    cached = cache_service.get(cache_key)
-    if cached is not None:
-        return cached
-
-    recent_hbs = svc.get_recent_heartbeats(minutes=HEARTBEAT_OFFLINE // 60 + 10)
-
-    latest_map: Dict[str, Any] = {}
-    for hb in recent_hbs:
-        if hb["agent_id"] not in latest_map:
-            latest_map[hb["agent_id"]] = hb
-
-    now = datetime.now(timezone.utc)
-    agents = []
-    for aid, hb in latest_map.items():
-        hb_time = datetime.fromisoformat(hb["heartbeat_at"])
-        if hb_time.tzinfo is None:
-            hb_time = hb_time.replace(tzinfo=timezone.utc)
-        seconds_ago = (now - hb_time).total_seconds()
-
-        display_status = hb["status"]
-        if seconds_ago > HEARTBEAT_OFFLINE:
-            display_status = "offline"
-        elif seconds_ago > HEARTBEAT_TIMEOUT:
-            display_status = "timeout"
-
-        agents.append({
-            "agent_id": hb["agent_id"],
-            "agent_name": hb["agent_name"],
-            "status": display_status,
-            "raw_status": hb["status"],
-            "current_task": hb["current_task"],
-            "cpu_usage": hb["cpu_usage"],
-            "memory_usage": hb["memory_usage"],
-            "task_queue_len": hb["task_queue_len"],
-            "last_heartbeat": hb["heartbeat_at"],
-            "seconds_ago": round(seconds_ago, 1),
-            "metadata": hb.get("metadata") or {},
-        })
-
-    result = {"agents": agents, "total": len(agents)}
-    cache_service.set(cache_key, result, ttl=30)
-    return result
+    # Both monitoring routes use one projection and the same heartbeat age rules.
+    from routers.monitoring_router import get_monitoring_agents
+    return get_monitoring_agents(status_filter=None, _user=_user, db=svc.db)
 
 
 @router.get("/{agent_id}/history")

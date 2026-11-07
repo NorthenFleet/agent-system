@@ -670,6 +670,12 @@ class WorkRunService:
                 values["started_at"] = current["started_at"] or _iso(now)
             if next_status in ACTIVE_STATUSES:
                 values["lease_expires_at"] = _iso(now + timedelta(seconds=max(lease_seconds, 30)))
+            # Knowledge compilation has finished; the next actor is a human
+            # reviewer, not an executor that should keep renewing a lease.
+            review_summary = result_summary if result_summary is not None else current["result_summary"]
+            if (next_status == "review" and current["executor"] == "knowledge-extractive-v1"
+                    and str(review_summary or "").startswith("knowledge:awaiting_review:")):
+                values["lease_expires_at"] = None
             if next_status in ENDED_STATUSES:
                 values["ended_at"] = _iso(now)
                 values["lease_expires_at"] = None
@@ -834,14 +840,18 @@ class WorkRunService:
 
     def operational_metrics(self) -> dict[str, Any]:
         now = _iso()
+        human_wait = "(status='review' AND executor='knowledge-extractive-v1' AND substr(COALESCE(result_summary, ''), 1, 26) = 'knowledge:awaiting_review:')"
         with self.connect() as conn:
             row = conn.execute(
-                """
+                f"""
                 SELECT
                     COUNT(*) AS total,
                     SUM(CASE WHEN status IN ('claimed', 'running', 'review', 'verifying')
+                                  AND NOT {human_wait}
                               THEN 1 ELSE 0 END) AS active,
+                    SUM(CASE WHEN {human_wait} THEN 1 ELSE 0 END) AS waiting_for_review,
                     SUM(CASE WHEN status IN ('claimed', 'running', 'review', 'verifying')
+                                  AND NOT {human_wait}
                                   AND lease_expires_at IS NOT NULL
                                   AND lease_expires_at <= ?
                               THEN 1 ELSE 0 END) AS expired_active_leases,
@@ -865,6 +875,7 @@ class WorkRunService:
             "backend": self.repository.backend,
             "total": int(row["total"] or 0),
             "active": int(row["active"] or 0),
+            "waiting_for_review": int(row["waiting_for_review"] or 0),
             "expired_active_leases": int(row["expired_active_leases"] or 0),
             "retry_attempts": int(row["retry_attempts"] or 0),
             "failed": int(row["failed"] or 0),
