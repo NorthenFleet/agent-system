@@ -1,0 +1,242 @@
+[
+  {
+    "change_id": "kc-9ea9a5fab73c4e5198d2ad0869398f52",
+    "source_title": "SECOND-BRAIN-PHASE-SB0-SB1.md",
+    "decision": "approve",
+    "actual_status": "applied",
+    "source_sha256": "e37d79a56441ef5f3985316d65c14a2219a9613335ab9810a8a02ecccf8c1cad",
+    "reason": "逐块核对引用与冻结来源原文一致，摘要校验通过；作为带来源的 reported 文档记录入库，不提升为当前运行事实。"
+  },
+  {
+    "change_id": "kc-8e72422af83a4db6b082b7267c888bd8",
+    "source_title": "BUSINESS-FLOW-PHASE4.md",
+    "decision": "approve",
+    "actual_status": "applied",
+    "source_sha256": "d1fa06e43bcf59091eeafcb9e72f192bf146878d6fc3e80216e92d245250f0b9",
+    "reason": "逐块核对引用与冻结来源原文一致，摘要校验通过；作为带来源的 reported 文档记录入库，不提升为当前运行事实。"
+  },
+  {
+    "change_id": "kc-8cf8629a170f49cd8559bba89c7cb487",
+    "source_title": "SECOND-BRAIN-PHASE-SB2.md",
+    "decision": "approve",
+    "actual_status": "applied",
+    "source_sha256": "98acff4c72cdbba905fad20c8d8c7b32d295cd7477a87ef91c3a37b81e716abb",
+    "reason": "逐块核对引用与冻结来源原文一致，摘要校验通过；作为带来源的 reported 文档记录入库，不提升为当前运行事实。"
+  },
+  {
+    "change_id": "kc-b53f17ad9d884ad68058595186d1bb0b",
+    "source_title": "COMMAND-CENTER-POSTGRES-PHASE-4.md",
+    "decision": "approve",
+    "actual_status": "applied",
+    "source_sha256": "82881a082c600c669dd1cf5758049592eafc3efcd5dca9334f33d1a964442323",
+    "reason": "逐块核对引用与冻结来源原文一致，摘要校验通过；作为带来源的 reported 文档记录入库，不提升为当前运行事实。"
+  },
+  {
+    "change_id": "kc-65312fed5ae94f6995685489617134b0",
+    "source_title": "SECOND-BRAIN-PHASE-SB3.md",
+    "decision": "approve",
+    "actual_status": "applied",
+    "source_sha256": "1e1a40906424c900b6eb79d3b4db1cc8bb15595be838efb95a8c2796a48a0ee5",
+    "reason": "逐块核对引用与冻结来源原文一致，摘要校验通过；作为带来源的 reported 文档记录入库，不提升为当前运行事实。"
+  },
+  {
+    "change_id": "kc-d235eeb1a29d48a58ba409f9d1b13ee4",
+    "source_title": "SECOND-BRAIN-PHASE-SB4.md",
+    "decision": "approve",
+    "actual_status": "applied",
+    "source_sha256": "b6d6490a019e1575be57fa298de58249ed8aadb5f9c0886e1aa47f77c8fb62f8",
+    "reason": "逐块核对引用与冻结来源原文一致，摘要校验通过；作为带来源的 reported 文档记录入库，不提升为当前运行事实。"
+  },
+  {
+    "change_id": "kc-364933f07a244a228ee3e299c537eee9",
+    "source_title": "DECISION-ROUTING-ARCHITECTURE.md",
+    "decision": "reject",
+    "actual_status": "rejected",
+    "source_sha256": "631f209e3782fca08d0655ef06c1caff78f611ef264e1089533ac3dabf5b8fd4",
+    "reason": "来源文件已更新，旧候选不作为当前知识发布；保留来源版本，待重新导入。"
+  },
+  {
+    "change_id": "kc-032bcca8bc534359b7ccaec0a4036b07",
+    "source_title": "COMMAND-CENTER-INFLIGHT-RECOVERY-PHASE-10.md",
+    "decision": "approve",
+    "actual_status": "applied",
+    "source_sha256": "eb92e3a4926118f073cf7e08802a646183c1e07a18bc09170f46b0a0185daefb",
+    "reason": "逐块核对引用与冻结来源原文一致，摘要校验通过；作为带来源的 reported 文档记录入库，不提升为当前运行事实。"
+  },
+  {
+    "change_id": "kc-653377bdc02840bcb8f9f13fa29516eb",
+    "source_title": "DECISION-ROUTING-PHASE-1.md",
+    "decision": "approve",
+    "actual_status": "applied",
+    "source_sha256": "47734d7630b7860a126b0050ed4251282226dfcd8c34e0369cf62888643f0af5",
+    "reason": "逐块核对引用与冻结来源原文一致，摘要校验通过；作为带来源的 reported 文档记录入库，不提升为当前运行事实。"
+  },
+  {
+    "change_id": "kc-a15a23e92d1144859ae9e459edcf333d",
+    "source_title": "COMMAND-CENTER-PRODUCTION-RELIABILITY-PHASE-5.md",
+    "decision": "approve",
+    "actual_status": "applied",
+    "source_sha256": "b5f1566e88f5798dafa1772506b7e2ae7c09a91bcf92f34d1b56a3be7d244688",
+    "reason": "逐块核对引用与冻结来源原文一致，摘要校验通过；作为带来源的 reported 文档记录入库，不提升为当前运行事实。"
+  },
+  {
+    "change_id": "kc-6d4331ba95354ab1934871c73ba06b40",
+    "source_title": "DECISION-ROUTING-PHASE-2.md",
+    "decision": "approve",
+    "actual_status": "applied",
+    "source_sha256": "3212e191fc3094fe6f95f8a1e330bd208a331b4176b8150e0b8da5d4b3b9f8f1",
+    "reason": "逐块核对引用与冻结来源原文一致，摘要校验通过；作为带来源的 reported 文档记录入库，不提升为当前运行事实。"
+  },
+  {
+    "change_id": "kc-ca36bb83978847dcacae580a70a9a46f",
+    "source_title": "COMMAND-CENTER-PERSISTENCE-PHASE-2.md",
+    "decision": "approve",
+    "actual_status": "applied",
+    "source_sha256": "6ef99cdbc3bb8a81eafde270a8976ddd6abf6cffd789167203ba01e02ecbd2e7",
+    "reason": "逐块核对引用与冻结来源原文一致，摘要校验通过；作为带来源的 reported 文档记录入库，不提升为当前运行事实。"
+  },
+  {
+    "change_id": "kc-a8c6d6d8d3a04e858d7c5e5287209795",
+    "source_title": "COMMAND-CENTER-POSTGRES-PHASE-3.md",
+    "decision": "approve",
+    "actual_status": "applied",
+    "source_sha256": "547fb8d87b2ce04ffe05015b591bdf20df8eec001b54d3c24187c947315e4663",
+    "reason": "逐块核对引用与冻结来源原文一致，摘要校验通过；作为带来源的 reported 文档记录入库，不提升为当前运行事实。"
+  },
+  {
+    "change_id": "kc-2a9df1567cbc4f1ab7345999fe2327d2",
+    "source_title": "COMMAND-CENTER-POSTGRES-CUTOVER-PHASE-6.md",
+    "decision": "approve",
+    "actual_status": "applied",
+    "source_sha256": "7fd5debd85982f5c3ca6a61c180509079971a8cc102c6d3d55ad94d8afe893e7",
+    "reason": "逐块核对引用与冻结来源原文一致，摘要校验通过；作为带来源的 reported 文档记录入库，不提升为当前运行事实。"
+  },
+  {
+    "change_id": "kc-820c5a6a1b7f49c0980f27aa4a85811a",
+    "source_title": "COMMAND-CENTER-MULTI-WORKER-PHASE-7.md",
+    "decision": "approve",
+    "actual_status": "applied",
+    "source_sha256": "0c0ba4ac86f1058ef1dc95abddb64574ce93b49433016e8f7b5d19321cc710ae",
+    "reason": "逐块核对引用与冻结来源原文一致，摘要校验通过；作为带来源的 reported 文档记录入库，不提升为当前运行事实。"
+  },
+  {
+    "change_id": "kc-f4cfd94b5b4443a097b547c56887c271",
+    "source_title": "COMMAND-CENTER-DATABASE-FAULT-PHASE-8.md",
+    "decision": "approve",
+    "actual_status": "applied",
+    "source_sha256": "6220cebd43bb414e7d8b5c9bdb58e8d9fe69b60ebe26c5f29b66088646ff1003",
+    "reason": "逐块核对引用与冻结来源原文一致，摘要校验通过；作为带来源的 reported 文档记录入库，不提升为当前运行事实。"
+  },
+  {
+    "change_id": "kc-b595b9ad63c349fa91f2a18cbe4d7c62",
+    "source_title": "BUSINESS-FLOW-PHASE1.md",
+    "decision": "approve",
+    "actual_status": "applied",
+    "source_sha256": "68889a57c039f0cafd8e707174d50d9ea9dcffebdf793b783b30c0bb7818143a",
+    "reason": "逐块核对引用与冻结来源原文一致，摘要校验通过；作为带来源的 reported 文档记录入库，不提升为当前运行事实。"
+  },
+  {
+    "change_id": "kc-8bda80c96ae340938a6b1367170dba54",
+    "source_title": "COMMAND-CENTER-POSTGRES-RESTART-PHASE-9.md",
+    "decision": "approve",
+    "actual_status": "applied",
+    "source_sha256": "303367b2de951333d878b91436db8818d5487faef8c0d48a40956b85c41f2f2b",
+    "reason": "逐块核对引用与冻结来源原文一致，摘要校验通过；作为带来源的 reported 文档记录入库，不提升为当前运行事实。"
+  },
+  {
+    "change_id": "kc-e8f554748db84205a53c89d982932071",
+    "source_title": "BUSINESS-FLOW-PHASE2.md",
+    "decision": "approve",
+    "actual_status": "applied",
+    "source_sha256": "d77933680fc911dc4d191e54f59565d3bbc5507721eec69cb750ab7b68d5dcbb",
+    "reason": "逐块核对引用与冻结来源原文一致，摘要校验通过；作为带来源的 reported 文档记录入库，不提升为当前运行事实。"
+  },
+  {
+    "change_id": "kc-2c68285af3ff4b2fb689f02aaabae300",
+    "source_title": "BUSINESS-FLOW-PRODUCTION-VALIDATION.md",
+    "decision": "approve",
+    "actual_status": "applied",
+    "source_sha256": "a14d2ae0a9ad33cf758c199dad7a0c25611e82593a011afd10e3186d5a4d1f05",
+    "reason": "逐块核对引用与冻结来源原文一致，摘要校验通过；作为带来源的 reported 文档记录入库，不提升为当前运行事实。"
+  },
+  {
+    "change_id": "kc-3236215dd5ad4f8aa822e6606b7612e8",
+    "source_title": "BUSINESS-FLOW-PHASE3.md",
+    "decision": "approve",
+    "actual_status": "applied",
+    "source_sha256": "e74830efede229ab3eb50fe0113b39e0d6d6e15c0c686b98c8161b3c693f02b0",
+    "reason": "逐块核对引用与冻结来源原文一致，摘要校验通过；作为带来源的 reported 文档记录入库，不提升为当前运行事实。"
+  },
+  {
+    "change_id": "kc-92d2164a3605426b89e1a76ed3dad23c",
+    "source_title": "BUSINESS-FLOW-PHASE5.md",
+    "decision": "approve",
+    "actual_status": "applied",
+    "source_sha256": "995dbdca1937bdf01af494e959c2aa048c2914de36f19418a60796fc37b179f4",
+    "reason": "逐块核对引用与冻结来源原文一致，摘要校验通过；作为带来源的 reported 文档记录入库，不提升为当前运行事实。"
+  },
+  {
+    "change_id": "kc-c23e1c2d34064dfe91d440f4534a69e6",
+    "source_title": "BUSINESS-FLOW-PHASE5-MISSION-RUN.md",
+    "decision": "approve",
+    "actual_status": "applied",
+    "source_sha256": "a6c964f987cefb09365acea5585bf6ec331925e7a1af6789c505f0e3da384f97",
+    "reason": "逐块核对引用与冻结来源原文一致，摘要校验通过；作为带来源的 reported 文档记录入库，不提升为当前运行事实。"
+  },
+  {
+    "change_id": "kc-ff6916d43c9f445bb6f77aa137f33189",
+    "source_title": "MEMORY-LIFECYCLE-PHASE1.md",
+    "decision": "approve",
+    "actual_status": "applied",
+    "source_sha256": "b2a8f0e527d833d20a6d4223e74ab6e49b7916df25b371f0602f96e6c6dbcd85",
+    "reason": "逐块核对引用与冻结来源原文一致，摘要校验通过；作为带来源的 reported 文档记录入库，不提升为当前运行事实。"
+  },
+  {
+    "change_id": "kc-58091964c0aa4d829673fb4e5d480f88",
+    "source_title": "GRAPH-MEMORY-CONTEXT-RETRIEVAL.md",
+    "decision": "approve",
+    "actual_status": "applied",
+    "source_sha256": "33286e7ea4da2db17b214a3f276777438e3aa0f460e5cf9813f9b22ec98bef51",
+    "reason": "逐块核对引用与冻结来源原文一致，摘要校验通过；作为带来源的 reported 文档记录入库，不提升为当前运行事实。"
+  },
+  {
+    "change_id": "kc-b1cadfac42ec4998b29b6e7a23ebde9e",
+    "source_title": "MEMORY-RETRIEVAL-PHASE7-REVIEW-WORKBENCH.md",
+    "decision": "approve",
+    "actual_status": "applied",
+    "source_sha256": "06ef70b66c1925ed97384a3cf7f87e0ef530c75d05c3c8e864583222ebf4d942",
+    "reason": "逐块核对引用与冻结来源原文一致，摘要校验通过；作为带来源的 reported 文档记录入库，不提升为当前运行事实。"
+  },
+  {
+    "change_id": "kc-52b9977872934817a9aa0d0e60f62133",
+    "source_title": "MEMORY-RETRIEVAL-PHASE8-TRUSTED-DATASET.md",
+    "decision": "approve",
+    "actual_status": "applied",
+    "source_sha256": "8d3cf7fce7951d723ec18e414a8f2f15d0c1924694cd6ec1c9abd9752996df91",
+    "reason": "逐块核对引用与冻结来源原文一致，摘要校验通过；作为带来源的 reported 文档记录入库，不提升为当前运行事实。"
+  },
+  {
+    "change_id": "kc-d3f89fa784ac482baadbfe9017bcb389",
+    "source_title": "MEMORY-RETRIEVAL-PHASE9-ANNOTATION-INTEGRITY.md",
+    "decision": "approve",
+    "actual_status": "applied",
+    "source_sha256": "acdb30f5b06c78e9be7d1d7d5cdf4d1ac2a3b8e5f11eff58bf113e37b59bf788",
+    "reason": "逐块核对引用与冻结来源原文一致，摘要校验通过；作为带来源的 reported 文档记录入库，不提升为当前运行事实。"
+  },
+  {
+    "change_id": "kc-8329dccb538e4c05aafe690a4e40944e",
+    "source_title": "MEMORY-RETRIEVAL-PHASE10-HUMAN-REVIEW-BATCH.md",
+    "decision": "approve",
+    "actual_status": "applied",
+    "source_sha256": "4dc28d8bf305def068b40c551a8f64b5453f6302525968912e3d8a11f6fd213b",
+    "reason": "逐块核对引用与冻结来源原文一致，摘要校验通过；作为带来源的 reported 文档记录入库，不提升为当前运行事实。"
+  },
+  {
+    "change_id": "kc-7ab2724608df493bae75e3750770c318",
+    "source_title": "MEMORY-RETRIEVAL-PHASE11-AI-REVIEW-PROPOSALS.md",
+    "decision": "approve",
+    "actual_status": "applied",
+    "source_sha256": "5fc6da8b35c6a80e79781a120fb52b739b70de99007f0f8250c39e9f7f42f437",
+    "reason": "逐块核对引用与冻结来源原文一致，摘要校验通过；作为带来源的 reported 文档记录入库，不提升为当前运行事实。"
+  }
+]

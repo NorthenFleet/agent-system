@@ -1,0 +1,261 @@
+{
+  "mission_id": "mission-0f1020fc4157",
+  "status": "completed",
+  "plan_version": 1,
+  "delivery_gate": {
+    "id": "gate-e434c8fd779c3a453cb6",
+    "mission_id": "mission-0f1020fc4157",
+    "mission_run_id": "mrun-8a9ce4daeaa240b3",
+    "correlation_id": "mission-54b397294bfc49a4",
+    "plan_version": 1,
+    "step_id": "",
+    "gate_type": "delivery_evidence",
+    "mode": "pilot",
+    "enforced": false,
+    "status": "pass",
+    "accepted": true,
+    "score": 100,
+    "evaluated_by": "optimus",
+    "evaluated_at": "2026-11-07T16:37:37.105554+00:00",
+    "blockers": [],
+    "warnings": [],
+    "details": {
+      "status": "pass",
+      "score": 100,
+      "mode": "pilot",
+      "enforced": false,
+      "accepted": true,
+      "blockers": [],
+      "warnings": [],
+      "artifact_count": 2,
+      "evidence_count": 22,
+      "step_gate_count": 2,
+      "step_count": 2,
+      "unresolved_compensations": 0,
+      "checked_rules": [
+        "all-step-gates",
+        "mission-artifacts",
+        "mission-evidence",
+        "side-effect-compensation"
+      ]
+    }
+  },
+  "steps": [
+    {
+      "id": "step-83562a3dfb63",
+      "agent_id": "ultra-magnus",
+      "status": "completed",
+      "attempt_count": 1,
+      "work_run_id": "wrun-886f3c914d4a425d",
+      "execution_quality": {
+        "score": 100,
+        "accepted": true,
+        "mode": "pilot",
+        "enforced": false,
+        "warnings": [],
+        "blockers": []
+      },
+      "effect_quality": {
+        "status": "pass",
+        "accepted": true,
+        "enforced": true,
+        "blockers": [],
+        "warnings": [],
+        "effect_count": 1,
+        "applied_count": 1,
+        "unknown_count": 0,
+        "checked_rules": [
+          "effect-journal-present",
+          "effect-status-known",
+          "stable-idempotency-key",
+          "applied-effect-receipt"
+        ]
+      },
+      "execution_profile": {
+        "role": "worker",
+        "requested_model": null,
+        "requested_thinking": null,
+        "actual_model": null,
+        "actual_provider": null,
+        "usage": null,
+        "cost_usd": null
+      },
+      "artifacts": [
+        {
+          "artifact_key": "a1",
+          "artifact_type": "document",
+          "title": "个人助理试点简报 brief.md",
+          "uri": "/Users/apple/工作桌面/Workspace/agent-system/docs/review/system-runtime-20261108/e2e/brief.md",
+          "content_hash": "a521d37b84783e3f0ffb0cc77eb9bfd5b15982233bf3f273a14c6612680177b0",
+          "metadata": {}
+        }
+      ],
+      "acceptance_results": [
+        {
+          "criterion": "文件 /Users/apple/工作桌面/Workspace/agent-system/docs/review/system-runtime-20261108/e2e/brief.md 存在且可读",
+          "criterion_id": "ac-d8be7026526465673db6",
+          "status": "pass",
+          "evidence_refs": [
+            "exec:python3-utf8-hanzi-count-and-structure-check"
+          ],
+          "notes": "test -f && test -r 返回 FILE_EXISTS_AND_READABLE。"
+        },
+        {
+          "criterion": "文件包含'目标'节且非空",
+          "criterion_id": "ac-68859cc530cf5fb7022b",
+          "status": "pass",
+          "evidence_refs": [
+            "/Users/apple/工作桌面/Workspace/agent-system/docs/review/system-runtime-20261108/e2e/brief.md",
+            "exec:python3-utf8-hanzi-count-and-structure-check"
+          ],
+          "notes": "## 目标 节存在，内容为'验证个人助理在日常办公中的可用性，评估任务分解与日程管理及信息检索能力，为后续部署提供依据。'，非空。"
+        },
+        {
+          "criterion": "文件包含'风险与应对'节，恰好列出两条风险且每条均有对应应对措施",
+          "criterion_id": "ac-2517a9c122883bafd233",
+          "status": "pass",
+          "evidence_refs": [
+            "/Users/apple/工作桌面/Workspace/agent-system/docs/review/system-runtime-20261108/e2e/brief.md",
+            "exec:python3-utf8-hanzi-count-and-structure-check"
+          ],
+          "notes": "## 风险与应对 节包含：风险一（任务分解准确率不足）→ 应对一（人工复核+提示词优化）；风险二（用户隐私数据泄露）→ 应对二（脱敏+本地部署）。'应对：'出现恰好 2 次。"
+        },
+        {
+          "criterion": "文件包含'验收'节且非空",
+          "criterion_id": "ac-fbc97e3cb47f3b6a6ec1",
+          "status": "pass",
+          "evidence_refs": [
+            "/Users/apple/工作桌面/Workspace/agent-system/docs/review/system-runtime-20261108/e2e/brief.md",
+            "exec:python3-utf8-hanzi-count-and-structure-check"
+          ],
+          "notes": "## 验收 节存在，内容为'试点两周，完成不少于二十项真实办公任务端到端处理，完成率需达百分之八十以上且无安全事故。'，非空。"
+        },
+        {
+          "criterion": "Unicode 汉字数（\\u4e00–\\u9fff 范围统计）≥100 且 ≤180",
+          "criterion_id": "ac-3fb390d6ac4f16c78dfa",
+          "status": "pass",
+          "evidence_refs": [
+            "exec:python3-utf8-hanzi-count-and-structure-check"
+          ],
+          "notes": "Python3 re.findall([\\u4e00-\\u9fff]) 统计结果 176，满足 100 ≤ 176 ≤ 180。"
+        },
+        {
+          "criterion": "未修改或删除任何已有文件",
+          "criterion_id": "ac-86aa4c70c6576af8f389",
+          "status": "pass",
+          "evidence_refs": [
+            "/Users/apple/工作桌面/Workspace/agent-system/docs/review/system-runtime-20261108/e2e/brief.md"
+          ],
+          "notes": "目标目录此前仅含 request.txt（ls -la 显示 3 条目：.、..、request.txt）。本次仅新建 brief.md，未修改或删除任何已有文件。"
+        }
+      ]
+    },
+    {
+      "id": "step-c54f477121a2",
+      "agent_id": "ratchet",
+      "status": "completed",
+      "attempt_count": 1,
+      "work_run_id": "wrun-ed8715c2a52f40ae",
+      "execution_quality": {
+        "score": 100,
+        "accepted": true,
+        "mode": "pilot",
+        "enforced": false,
+        "warnings": [],
+        "blockers": []
+      },
+      "effect_quality": {
+        "status": "pass",
+        "accepted": true,
+        "enforced": true,
+        "blockers": [],
+        "warnings": [],
+        "effect_count": 1,
+        "applied_count": 1,
+        "unknown_count": 0,
+        "checked_rules": [
+          "effect-journal-present",
+          "effect-status-known",
+          "stable-idempotency-key",
+          "applied-effect-receipt"
+        ]
+      },
+      "execution_profile": {
+        "role": "worker",
+        "requested_model": null,
+        "requested_thinking": null,
+        "actual_model": null,
+        "actual_provider": null,
+        "usage": null,
+        "cost_usd": null
+      },
+      "artifacts": [
+        {
+          "artifact_key": "a1",
+          "artifact_type": "review_report",
+          "title": "brief.md 审校报告 review.md",
+          "uri": "/Users/apple/工作桌面/Workspace/agent-system/docs/review/system-runtime-20261108/e2e/review.md",
+          "content_hash": "577c9abb05930b62fa62601f507840e1fc28e124eddeaa1fd0c33bc0b6028b37",
+          "metadata": {}
+        }
+      ],
+      "acceptance_results": [
+        {
+          "criterion": "文件 /Users/apple/工作桌面/Workspace/agent-system/docs/review/system-runtime-20261108/e2e/review.md 存在且可读",
+          "criterion_id": "ac-4fc86e30e2f28533d001",
+          "status": "pass",
+          "evidence_refs": [
+            "/Users/apple/工作桌面/Workspace/agent-system/docs/review/system-runtime-20261108/e2e/review.md"
+          ],
+          "notes": "文件已创建，cat 命令成功读取全部内容（2046 字符）"
+        },
+        {
+          "criterion": "review.md 明确包含 accepted 或 rejected 之一",
+          "criterion_id": "ac-ec2888408823bdea25a1",
+          "status": "pass",
+          "evidence_refs": [
+            "/Users/apple/工作桌面/Workspace/agent-system/docs/review/system-runtime-20261108/e2e/review.md"
+          ],
+          "notes": "review.md 第四节明确写出 **accepted**"
+        },
+        {
+          "criterion": "review.md 逐项列出三节（目标/风险与应对/验收）的核对结果",
+          "criterion_id": "ac-dd32ccd9719ed8445379",
+          "status": "pass",
+          "evidence_refs": [
+            "/Users/apple/工作桌面/Workspace/agent-system/docs/review/system-runtime-20261108/e2e/review.md"
+          ],
+          "notes": "第一节表格逐项列出三节存在性及内容摘要"
+        },
+        {
+          "criterion": "review.md 确认风险与应对节恰好包含两条风险及各自应对措施",
+          "criterion_id": "ac-28b3dd24a6232cf66820",
+          "status": "pass",
+          "evidence_refs": [
+            "/Users/apple/工作桌面/Workspace/agent-system/docs/review/system-runtime-20261108/e2e/review.md"
+          ],
+          "notes": "第二节表格列出风险一（任务分解准确率不足）及应对、风险二（用户隐私数据泄露）及应对，明确标注风险条目数 2、应对条目数 2"
+        },
+        {
+          "criterion": "review.md 记录实际 Unicode 汉字数（\\u4e00–\\u9fff 统计）且该数值与 brief.md 一致",
+          "criterion_id": "ac-b9e05476c2c0706b740a",
+          "status": "pass",
+          "evidence_refs": [
+            "exec:python3-utf8-hanzi-count-and-structure-check",
+            "/Users/apple/工作桌面/Workspace/agent-system/docs/review/system-runtime-20261108/e2e/review.md"
+          ],
+          "notes": "Python 脚本统计 brief.md 汉字数 176，review.md 第三节记录 176，与上游 handoff 报告一致"
+        },
+        {
+          "criterion": "若结论为 rejected，任务状态必须暂停等待反馈，不得标记完成",
+          "criterion_id": "ac-4913530da4e8efe43791",
+          "status": "pass",
+          "evidence_refs": [
+            "/Users/apple/工作桌面/Workspace/agent-system/docs/review/system-runtime-20261108/e2e/review.md"
+          ],
+          "notes": "结论为 accepted，此条不适用；任务正常完成"
+        }
+      ]
+    }
+  ]
+}

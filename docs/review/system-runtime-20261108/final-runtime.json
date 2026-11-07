@@ -1,0 +1,43 @@
+{
+  "observed_at": "2026-11-08T00:43:51.635789+08:00",
+  "production_health": "ready",
+  "workers": {
+    "live": 2,
+    "required": 2,
+    "stale": 0
+  },
+  "work_runs": {
+    "active": 0,
+    "waiting_for_review": 0,
+    "expired_active_leases": 0
+  },
+  "knowledge_configuration": {
+    "enabled": false,
+    "write_enabled": false,
+    "phase": "SB4",
+    "projection_enabled": false,
+    "compiler": "extractive-v1",
+    "auto_publish": false,
+    "worker_enabled": false,
+    "context_mode": "disabled",
+    "knowledge_execution_enabled": false
+  },
+  "missions": {
+    "cancelled": 10,
+    "completed": 12,
+    "waiting_feedback": 6
+  },
+  "pending_compensation_approvals": 0,
+  "agents": {
+    "total": 16,
+    "status_counts": {
+      "unknown": 16
+    }
+  },
+  "e2e": {
+    "mission_id": "mission-0f1020fc4157",
+    "status": "completed",
+    "delivery_score": 100,
+    "warnings": []
+  }
+}

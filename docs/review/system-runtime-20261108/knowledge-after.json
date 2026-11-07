@@ -1,0 +1,12 @@
+{
+  "jobs": {
+    "completed": 29,
+    "cancelled": 1
+  },
+  "changes": {
+    "rejected": 1,
+    "applied": 29
+  },
+  "pages": 29,
+  "releases": 29
+}

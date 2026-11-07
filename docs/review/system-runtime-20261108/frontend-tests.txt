@@ -1,0 +1,13 @@
+
+> frontend-v2@0.0.0 test:run
+> vitest run
+
+
+ RUN  v4.1.10 /Users/apple/工作桌面/Workspace/agent-system/frontend-v2
+
+
+ Test Files  32 passed (32)
+      Tests  165 passed | 3 expected fail (168)
+   Start at  00:35:30
+   Duration  17.48s (transform 14.38s, setup 1.54s, import 62.70s, tests 35.32s, environment 45.45s)
+

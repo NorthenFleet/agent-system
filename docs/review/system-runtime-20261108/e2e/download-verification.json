@@ -1,0 +1,16 @@
+{
+  "matched_downloads": [
+    {
+      "artifact": "brief.md",
+      "downloaded_filename": "brief.md",
+      "sha256": "a521d37b84783e3f0ffb0cc77eb9bfd5b15982233bf3f273a14c6612680177b0",
+      "bytes": 606
+    },
+    {
+      "artifact": "review.md",
+      "downloaded_filename": "review.md",
+      "sha256": "577c9abb05930b62fa62601f507840e1fc28e124eddeaa1fd0c33bc0b6028b37",
+      "bytes": 2046
+    }
+  ]
+}

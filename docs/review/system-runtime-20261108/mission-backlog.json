@@ -1,0 +1,120 @@
+[
+  {
+    "mission_id": "mission-7a75a00a2803",
+    "title": "CU-20261005-C 正常文档交付。使用本提示的虚构信息撰写个人助理试点简报，含目标、三个里程碑、两条风险及应对、验收清单，不含预算，中文正文≤300字。",
+    "status": "waiting_feedback",
+    "failures": [
+      {
+        "step_id": "step-2a066c188384",
+        "title": "通天晓撰写个人助理试点简报 brief.md",
+        "executor_success": true,
+        "outcome": "succeeded",
+        "error": "",
+        "blockers": [],
+        "summary": "通天晓已完成 brief.md 撰写，写入指定交付目录。正文中文约179字，包含试点目标、三个里程碑、两条风险及应对、验收清单四部分，不含预算。SHA-256 已计算并记录。"
+      }
+    ],
+    "disposition": "原文件存在且哈希一致；退回删除补偿，保留阻塞；后续需保留文件的独立复核计划。",
+    "auto_retried": false
+  },
+  {
+    "mission_id": "mission-1f9c2f0212bf",
+    "title": "CU-20261005-B 文档交付闭环。为虚构项目“个人工作助理试点”生成一页中文简报，≤400字，包含目标、3个里程碑、2条风险、验收清单，不要预算。先生成",
+    "status": "waiting_feedback",
+    "failures": [
+      {
+        "step_id": "step-d21e42fb61e7",
+        "title": "撰写个人工作助理试点简报",
+        "executor_success": true,
+        "outcome": "blocked",
+        "error": "",
+        "blockers": [
+          "步骤业务结果为 blocked，不得标记为已完成"
+        ],
+        "summary": "目标目录 /Users/apple/工作桌面/Workspace/agent-system/docs/review/computer-use-20261005/deliverables/B/ 不存在。根据执行合同要求，写入前必须确认目标目录存在且可写，若目录不存在则阻塞并回报，不得自行创建上级目录外的路径。已使用 exec 工具验证目录状态，确认该路径不存在。等待上级指令：是否需要创建该目录结构，或指定替代路径。"
+      }
+    ],
+    "disposition": "原目标文件不存在；退回无必要的删除方案；后续需确认目录并重新审批写作计划。",
+    "auto_retried": false
+  },
+  {
+    "mission_id": "mission-c969c75d628a",
+    "title": "编写并独立审核智能体系统软件测试大纲（正式验证）",
+    "status": "waiting_feedback",
+    "failures": [
+      {
+        "step_id": "step-33221a47c8d3",
+        "title": "根据审核意见修订大纲",
+        "executor_success": true,
+        "outcome": "failed",
+        "error": "",
+        "blockers": [
+          "执行器返回会话摘要，尚未提交结构化交付结果",
+          "步骤业务结果为 failed，不得标记为已完成"
+        ],
+        "summary": "返回会话压缩摘要，未形成可验证的结构化交付。"
+      }
+    ],
+    "disposition": "原修订审核未闭合，既有恢复记录保留；需新版本独立审核，不从模型成功声明改写终态。",
+    "auto_retried": false
+  },
+  {
+    "mission_id": "mission-7b47854d8bc6",
+    "title": "工作流协议最小闭环验证",
+    "status": "waiting_feedback",
+    "failures": [
+      {
+        "step_id": "step-9387148a5e55",
+        "title": "使用 write 工具创建 protocol-probe.md",
+        "executor_success": true,
+        "outcome": "blocked",
+        "error": "",
+        "blockers": [
+          "步骤业务结果为 blocked，不得标记为已完成",
+          "验收结果明确失败：文件存在于指定绝对路径, 内容包含一级标题, 内容包含任务编号 mission-7b47854d8bc6, 内容包含三条编号验证结论"
+        ],
+        "summary": "原生 write 工具因沙箱限制无法写入指定路径 /Users/apple/工作桌面/Workspace/agent-system/docs/review/workflow-pilot-20261002/protocol-probe/protocol-probe.md。write 工具返回错误 'Path escapes sandbox root'，仅允许写入 /workspace 或 ~/.openclaw/workspace/agents/optimus/workspace 下的路径。合同要求使用原生 write 工具且禁止 shell heredoc，但目标路径在沙箱外，形成工具能力与合同约束的冲突。"
+      }
+    ],
+    "disposition": "工具写入未完成，回执显示 not_applied；保留失败，后续需在独立目录重新验收工具权限。",
+    "auto_retried": false
+  },
+  {
+    "mission_id": "mission-f165257f1043",
+    "title": "编写并独立审核智能体系统软件测试大纲",
+    "status": "waiting_feedback",
+    "failures": [
+      {
+        "step_id": "step-def062839dde",
+        "title": "米开朗基罗只读梳理核心源码/接口并编写场景及覆盖矩阵",
+        "executor_success": true,
+        "outcome": "blocked",
+        "error": "",
+        "blockers": [
+          "步骤业务结果为 blocked，不得标记为已完成"
+        ],
+        "summary": "` 状态，支持重新提交计划 |\n| **前置条件** | 1. mission 处于 awaiting_approval 状态 |\n| **步骤** | 1. POST /api/v3/command-center/missions/{id}/reject 附带驳回意见<br>2. 验证 status='planning'<br>3. 检查 mission_events 中 plan_rejected 事件<br>4. 重新调用 save_plan() 提交新版本 |\n| **预期结果** | mission 回到 planning，plan_version 递增，驳回意见写入 command_messages |\n| **证据要求** | 1. API 响应<br>2. plan_rejected 事件记录<br>3. 新版本 plan_version 记录 |\n| **优先级** | P0 |\n| **实际结果** | 未执行 |\n| **验收标识** | WF-PILOT-CONTEXT-20261002：需验证驳回意见是否引用项目需求 |\n\n---\n\n### 场景 TC-005: 多智能体依赖执行\n\n| 字段 | 内容 |\n|------|------|\n| **编号** | TC-005 |\n| **目标** | 验证步骤按依赖顺序调度，前置步骤未完成时后续步骤不启动 |\n| **前置条件** | 1. mission 处于 dispatching 状态<br>2. 计划包含 step A → step B 依赖关系 |\n| **步骤** | 1. 触发调度<br>2"
+      }
+    ],
+    "disposition": "输出协议/文档交付未通过；保留旧现场，以本次全新最小文档任务验证当前链路。",
+    "auto_retried": false
+  },
+  {
+    "mission_id": "mission-442580669d70",
+    "title": "按方案执行 用户确认执行：按方案执行 Canvas 执行轨迹可视化，Phase 1-5 共11h，分2天完成。归属项目：…",
+    "status": "waiting_feedback",
+    "failures": [
+      {
+        "step_id": "step-544a6c3afcbc",
+        "title": "Canvas 集成与渲染",
+        "executor_success": false,
+        "outcome": null,
+        "error": "任务执行超时（900s）",
+        "blockers": [],
+        "summary": ""
+      }
+    ],
+    "disposition": "历史代码任务执行超时；禁止直接重试对当前已变更仓库写入，需重新确认代码基线和范围。",
+    "auto_retried": false
+  }
+]

@@ -1,0 +1,10 @@
+{
+  "files_exist": true,
+  "brief_hanzi": 176,
+  "sections_present": true,
+  "review_accepted": true,
+  "sha256": {
+    "brief.md": "a521d37b84783e3f0ffb0cc77eb9bfd5b15982233bf3f273a14c6612680177b0",
+    "review.md": "577c9abb05930b62fa62601f507840e1fc28e124eddeaa1fd0c33bc0b6028b37"
+  }
+}

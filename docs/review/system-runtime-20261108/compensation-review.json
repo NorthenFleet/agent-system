@@ -1,0 +1,22 @@
+[
+  {
+    "mission_id": "mission-7a75a00a2803",
+    "compensation_id": "compensation-d7227797dc41",
+    "resource": "/Users/apple/工作桌面/Workspace/agent-system/docs/review/computer-use-20261005/deliverables/C/brief.md",
+    "exists": true,
+    "sha256": "739f02d5c8358a50c97e42a345b34311c1043384ca6341eaceb7db0e7aa545de",
+    "recommended_action": "reject_deletion_preserve_evidence",
+    "comment": "保留验收原始文件及历史证据；不批准旧删除重写方案。当前资源事实已记录，后续如继续任务，应重新规划并单独审批。",
+    "actual_status": "rejected"
+  },
+  {
+    "mission_id": "mission-1f9c2f0212bf",
+    "compensation_id": "compensation-2afc52e0a2a3",
+    "resource": "/Users/apple/工作桌面/Workspace/agent-system/docs/review/computer-use-20261005/deliverables/B/brief.md",
+    "exists": false,
+    "sha256": null,
+    "recommended_action": "reject_deletion_preserve_evidence",
+    "comment": "保留验收原始文件及历史证据；不批准旧删除重写方案。当前资源事实已记录，后续如继续任务，应重新规划并单独审批。",
+    "actual_status": "rejected"
+  }
+]
