@@ -1849,7 +1849,7 @@ def test_agent_space_enforces_optimus_single_entry(tmp_path, monkeypatch):
     service = _routed_service(tmp_path, "space.db")
     monkeypatch.setattr(service, "_load_task_ledger", lambda: [])
     monkeypatch.setattr(
-        "services.command_center_service.unified_data_manager.get_agent_organization_document",
+        "services.command_center.routing.unified_data_manager.get_agent_organization_document",
         lambda: {
             "root": {"id": "sun", "name": "孙总", "node_type": "person"},
             "nodes": [

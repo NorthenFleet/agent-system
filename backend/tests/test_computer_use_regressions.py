@@ -135,7 +135,7 @@ def test_agent_space_does_not_claim_paused_work_is_running(tmp_path, monkeypatch
     monkeypatch.setattr(service, '_load_task_ledger', lambda: [])
     monkeypatch.setattr(service, '_workbench_item', lambda mission, **kw: mission)
     monkeypatch.setattr(service, 'get_mission', lambda *a, **kw: {'id': 'selected', 'status': selected_status, 'steps': []})
-    monkeypatch.setattr('services.command_center_service.unified_data_manager.get_agent_organization_document', lambda: {
+    monkeypatch.setattr('services.command_center.routing.unified_data_manager.get_agent_organization_document', lambda: {
         'nodes': [{'id': name, 'agent_id': name, 'node_type': 'agent'}
                   for name in ['optimus', 'ratchet', 'leonardo', 'raphael']],
     })
