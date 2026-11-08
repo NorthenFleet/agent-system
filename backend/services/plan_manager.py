@@ -18,7 +18,7 @@ class PlanManager:
         try:
             with open(self.plans_file, 'r', encoding='utf-8') as f:
                 return json.load(f)
-        except:
+        except Exception:
             return {}
     
     def _save_plans(self):

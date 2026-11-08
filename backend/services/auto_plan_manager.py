@@ -6,6 +6,9 @@ from datetime import datetime
 from typing import List, Dict
 import json
 import os
+import logging
+
+logger = logging.getLogger(__name__)
 
 from task_queue import task_manager
 from plan_manager import plan_manager
@@ -22,7 +25,8 @@ class AutoPlanManager:
             if os.path.exists(self.log_file):
                 with open(self.log_file, 'r', encoding='utf-8') as f:
                     return json.load(f)
-        except:
+        except Exception as e:
+            logger.debug(f"自动计划日志加载 failed: {e}")
             pass
         return []
     

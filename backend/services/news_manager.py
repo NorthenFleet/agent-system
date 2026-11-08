@@ -7,7 +7,11 @@ from datetime import datetime, timedelta
 from typing import List, Dict, Optional
 import json
 import os
+import logging
+
 from rss_fetcher import get_cached_news_sync, fetch_news_sync
+
+logger = logging.getLogger(__name__)
 
 # 新闻分类与地理位置映射
 NEWS_LOCATIONS = {
@@ -52,7 +56,8 @@ class NewsManager:
                 with open(self.cache_file, 'r', encoding='utf-8') as f:
                     data = json.load(f)
                     return data.get("news", [])
-            except:
+            except Exception as e:
+                logger.debug(f"新闻缓存加载 failed: {e}")
                 pass
         return []
     

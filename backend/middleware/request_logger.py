@@ -7,9 +7,12 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from typing import Optional, List
 import json
 import time
+import logging
 from datetime import datetime
 from collections import deque
 import os
+
+logger = logging.getLogger(__name__)
 
 
 class RequestLoggerMiddleware(BaseHTTPMiddleware):
@@ -84,9 +87,10 @@ class RequestLoggerMiddleware(BaseHTTPMiddleware):
                 # 尝试解码为 JSON，否则返回原始字符串
                 try:
                     return json.loads(body.decode("utf-8"))
-                except:
+                except Exception:
                     return body.decode("utf-8", errors="ignore")[:1000]  # 限制长度
-        except:
+        except Exception as e:
+            logger.debug(f"请求日志 body 读取 failed: {e}")
             pass
         return None
     

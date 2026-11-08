@@ -5,6 +5,7 @@ RSS 新闻抓取器 - 从 RSS 源和 API 获取实时新闻
 """
 import sys
 import os
+import logging
 
 # 添加多个可能的 site-packages 路径
 for path in [
@@ -22,6 +23,8 @@ from datetime import datetime, timedelta
 from typing import List, Dict, Optional
 import hashlib
 import json
+
+logger = logging.getLogger(__name__)
 
 # RSS 订阅源配置
 RSS_FEEDS = {
@@ -80,7 +83,8 @@ class RSSNewsFetcher:
             try:
                 with open(self.cache_file, 'r', encoding='utf-8') as f:
                     return json.load(f)
-            except:
+            except Exception as e:
+                logger.debug(f"RSS 缓存加载 failed: {e}")
                 pass
         return {"news": [], "last_update": None}
     

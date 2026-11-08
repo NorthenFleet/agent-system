@@ -10,6 +10,10 @@ from datetime import datetime, timedelta
 from typing import List, Dict, Optional
 import json
 import os
+import logging
+
+logger = logging.getLogger(__name__)
+
 
 class IdleAgentManager:
     """空闲智能体管理器"""
@@ -24,7 +28,8 @@ class IdleAgentManager:
             if os.path.exists(self.state_file):
                 with open(self.state_file, 'r', encoding='utf-8') as f:
                     return json.load(f)
-        except:
+        except Exception as e:
+            logger.debug(f"空闲智能体状态加载 failed: {e}")
             pass
         return {
             "agent_idle_since": {},  # agent_id -> ISO timestamp
