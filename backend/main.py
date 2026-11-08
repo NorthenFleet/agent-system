@@ -1,8 +1,10 @@
-"""Compatibility entrypoint for tests and legacy commands.
+"""兼容入口（compat alias）— 生产入口是 main_slim_v2.py。
 
-The production 3021 service is implemented in main_slim_v2.py. Keep this file
-as a thin alias so imports such as `from main import app` exercise the current
-application instead of a stale 3020 implementation.
+生产部署（launchd plist：backend/ai.openclaw.agent-system-3021.plist）以
+`./venv/bin/uvicorn main_slim_v2:app --host 0.0.0.0 --port 3021` 启动，
+工作目录为 backend/。本文件仅为兼容别名：`from main import app` 与
+`main_slim_v2.app` 是同一对象（已验证 identity），供测试与旧命令引用。
+请勿在本文件中新增路由或逻辑。
 """
 from __future__ import annotations
 
