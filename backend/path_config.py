@@ -1,22 +1,7 @@
-"""Shared filesystem paths for the running team-dashboard project."""
+"""兼容 shim：实现已迁移至 core/path_config.py（P2 布局重构批次B）。
 
-import os
-from pathlib import Path
-
-
-BACKEND_ROOT = Path(__file__).resolve().parent
-PROJECT_ROOT = Path(os.getenv("TEAM_DASHBOARD_ROOT", BACKEND_ROOT.parent)).expanduser().resolve()
-DATA_DIR = PROJECT_ROOT / "data"
-BACKEND_DATA_DIR = BACKEND_ROOT / "data"
-
-
-def project_path(*parts: str) -> str:
-    return str(PROJECT_ROOT.joinpath(*parts))
-
-
-def data_path(*parts: str) -> str:
-    return str(DATA_DIR.joinpath(*parts))
-
-
-def backend_data_path(*parts: str) -> str:
-    return str(BACKEND_DATA_DIR.joinpath(*parts))
+sys.modules 别名透传：根模块名与实现模块为同一对象，monkeypatch/属性访问行为与迁移前一致。
+"""
+import sys
+from core import path_config as _impl
+sys.modules[__name__] = _impl
