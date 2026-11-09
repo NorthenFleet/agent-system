@@ -1,5 +1,6 @@
 import { Mark, mergeAttributes, Node } from '@tiptap/core'
 import Image from '@tiptap/extension-image'
+import type { Node as ProseMirrorNode } from 'prosemirror-model'
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
 
@@ -74,7 +75,7 @@ function renderMathElement(element: HTMLElement, latex: string, displayMode: boo
 }
 
 function mathNodeView(displayMode: boolean) {
-  return ({ node }: { node: any }) => {
+  return ({ node }: { node: ProseMirrorNode }) => {
     const element = document.createElement(displayMode ? 'div' : 'span')
     element.className = `math-node ${displayMode ? 'math-block' : 'math-inline'}`
     if (displayMode) {
@@ -86,7 +87,7 @@ function mathNodeView(displayMode: boolean) {
     renderMathElement(element, String(node.attrs.latex || ''), displayMode)
     return {
       dom: element,
-      update(updatedNode: any) {
+      update(updatedNode: ProseMirrorNode) {
         if (updatedNode.type !== node.type) return false
         if (displayMode) element.dataset.mathSuffix = String(updatedNode.attrs.suffix || '')
         renderMathElement(element, String(updatedNode.attrs.latex || ''), displayMode)

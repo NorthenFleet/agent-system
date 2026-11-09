@@ -131,6 +131,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { Refresh, VideoPlay } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import type { ApiRequestError } from '@/api/client'
 import {
   createWritingLiteratureRun,
   decideWritingChangeSet,
@@ -208,8 +209,8 @@ async function refresh() {
     retrievals.value = nextRetrievals
     if (!nextRuns.some(row => row.id === selectedRunId.value)) selectedRunId.value = nextRuns[0]?.id || ''
     await loadRunDetails()
-  } catch (error: any) {
-    ElMessage.error(error?.response?.data?.detail || '研究迭代加载失败')
+  } catch (error) {
+    ElMessage.error((error as ApiRequestError)?.response?.data?.detail || '研究迭代加载失败')
   } finally {
     loading.value = false
   }
@@ -237,8 +238,8 @@ async function startRun() {
     selectedRunId.value = run.id
     ElMessage.success('研究基线已完成')
     await refresh()
-  } catch (error: any) {
-    ElMessage.error(error?.response?.data?.detail || '研究运行失败')
+  } catch (error) {
+    ElMessage.error((error as ApiRequestError)?.response?.data?.detail || '研究运行失败')
   } finally {
     starting.value = false
   }
@@ -259,8 +260,8 @@ async function decideChangeSet(changeSet: WritingChangeSet, decision: 'approve' 
     await decideWritingChangeSet(props.projectId, props.documentId, changeSet.id, decision)
     ElMessage.success(decision === 'approve' ? '已生成新的工作正文修订' : '候选已拒绝')
     await refresh()
-  } catch (error: any) {
-    ElMessage.error(error?.response?.data?.detail || '审批失败')
+  } catch (error) {
+    ElMessage.error((error as ApiRequestError)?.response?.data?.detail || '审批失败')
   }
 }
 

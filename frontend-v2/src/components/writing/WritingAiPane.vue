@@ -190,6 +190,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ChatLineSquare, Close, MagicStick, Refresh } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
+import type { ApiErrorDetailMessage, ApiRequestError } from '@/api/client'
 import {
   acceptWritingProposal,
   acceptWritingDiagramProposal,
@@ -526,9 +527,9 @@ async function decideProposal(message: WritingAiMessage, proposalId: string, dec
 }
 
 function errorMessage(error: unknown, fallback: string) {
-  const detail = (error as any)?.response?.data?.detail
+  const detail = (error as ApiRequestError<string | ApiErrorDetailMessage>)?.response?.data?.detail
   if (typeof detail === 'string' && detail) return detail
-  if (detail?.message) return String(detail.message)
+  if ((detail as ApiErrorDetailMessage | undefined)?.message) return String((detail as ApiErrorDetailMessage | undefined)?.message)
   return fallback
 }
 

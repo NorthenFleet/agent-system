@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { ElMessage } from 'element-plus'
+import type { ApiRequestError } from '@/api/client'
 import {
   confirmDocumentEvaluation,
   getDocumentEvaluation,
@@ -165,5 +166,5 @@ export function useDocumentEvaluation(
 }
 
 function errorMessage(error: unknown, fallback: string) {
-  return (error as any)?.response?.data?.detail || fallback
+  return (error as ApiRequestError)?.response?.data?.detail || fallback
 }

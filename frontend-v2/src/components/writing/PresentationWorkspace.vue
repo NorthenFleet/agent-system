@@ -225,6 +225,7 @@ import { Download, FullScreen, Refresh, Upload } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import DocumentEvaluationPanel from './DocumentEvaluationPanel.vue'
 import { useDocumentEvaluation } from './useDocumentEvaluation'
+import type { ApiRequestError } from '@/api/client'
 import {
   createPresentationSlideJob,
   getDocumentWritingVersions,
@@ -666,7 +667,7 @@ function publicationLabel(status: WritingProjectDocument['publication_status']) 
 }
 
 function errorMessage(error: unknown, fallback: string) {
-  return (error as any)?.response?.data?.detail || fallback
+  return (error as ApiRequestError)?.response?.data?.detail || fallback
 }
 
 watch(() => props.document.id, loadAll)

@@ -106,6 +106,8 @@ import {
 } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { Clipboard, Graph, History, Keyboard, MiniMap, Selection, Snapline } from '@antv/x6'
+import type { Cell, Node } from '@antv/x6'
+import type { ApiRequestError } from '@/api/client'
 import * as dagre from '@dagrejs/dagre'
 import {
   createWritingDiagramReference,
@@ -148,7 +150,7 @@ const libraryOpen = ref(false)
 const inspectorOpen = ref(false)
 const tool = ref('select')
 const zoomLevel = ref(1)
-const selectedCell = ref<any>()
+const selectedCell = ref<Cell>()
 const selectedLabel = ref('')
 const selectedFill = ref('#f8fafc')
 const selectedStroke = ref('#64748b')
@@ -270,7 +272,7 @@ function loadCells(cells: DiagramCell[]) {
 }
 
 function serializedCells(): DiagramCell[] {
-  return (graph?.toJSON().cells || []).map((raw: any) => {
+  return (graph?.toJSON().cells || []).map(raw => {
     const data = raw.data || {}
     return {
       ...raw,
@@ -309,9 +311,9 @@ async function flush(): Promise<boolean> {
     emit('changed')
     emitContext()
     return true
-  } catch (error: any) {
+  } catch (error) {
     saveState.value = 'error'
-    ElMessage.error(error?.response?.data?.detail || '图表保存失败，当前画布已保留')
+    ElMessage.error((error as ApiRequestError)?.response?.data?.detail || '图表保存失败，当前画布已保留')
     return false
   }
 }
@@ -331,8 +333,8 @@ async function loadDiagram() {
     await nextTick()
     setupGraph()
     emitContext()
-  } catch (error: any) {
-    loadError.value = error?.response?.data?.detail || error?.message || '无法读取图表'
+  } catch (error) {
+    loadError.value = (error as ApiRequestError)?.response?.data?.detail || (error as ApiRequestError)?.message || '无法读取图表'
   } finally {
     loading.value = false
   }
@@ -374,11 +376,14 @@ function addNode(kind: string) {
   })
 }
 
-function selectCell(cell: any) {
+// X6 v3 的 Cell/Edge 未声明旧版 getLabel/setLabel，运行时以可选调用回退，这里用结构类型收窄
+type LabelAwareCell = Cell & { getLabel?: () => unknown; setLabel?: (label: string) => unknown }
+
+function selectCell(cell: Cell) {
   selectedCell.value = cell
-  selectedLabel.value = String(cell.attr('label/text') || cell.getLabel?.() || '')
-  const position = cell.getPosition?.() || { x: 0, y: 0 }
-  const size = cell.getSize?.() || { width: 0, height: 0 }
+  selectedLabel.value = String(cell.attr('label/text') || (cell as LabelAwareCell).getLabel?.() || '')
+  const position = (cell as Node).getPosition?.() || { x: 0, y: 0 }
+  const size = (cell as Node).getSize?.() || { width: 0, height: 0 }
   Object.assign(selectedGeometry, { ...position, ...size })
   selectedFill.value = String(cell.attr('body/fill') || '#f8fafc')
   selectedStroke.value = String(cell.attr('body/stroke') || '#64748b')
@@ -400,10 +405,10 @@ function emitContext() {
   })
 }
 
-function applySelectedLabel() { selectedCell.value?.setLabel?.(selectedLabel.value); scheduleSave() }
+function applySelectedLabel() { (selectedCell.value as LabelAwareCell)?.setLabel?.(selectedLabel.value); scheduleSave() }
 function applyGeometry() {
-  selectedCell.value?.position?.(selectedGeometry.x, selectedGeometry.y)
-  selectedCell.value?.resize?.(selectedGeometry.width, selectedGeometry.height)
+  (selectedCell.value as Node | undefined)?.position?.(selectedGeometry.x, selectedGeometry.y)
+  ;(selectedCell.value as Node | undefined)?.resize?.(selectedGeometry.width, selectedGeometry.height)
   scheduleSave()
 }
 function applyStyle() {
@@ -475,8 +480,8 @@ async function downloadExport(format: 'svg' | 'png' | 'pdf' | 'json') {
     anchor.download = `${diagram.value?.title || 'diagram'}.${format}`
     anchor.click()
     URL.revokeObjectURL(url)
-  } catch (error: any) {
-    ElMessage.error(error?.response?.data?.detail || '图表导出失败')
+  } catch (error) {
+    ElMessage.error((error as ApiRequestError)?.response?.data?.detail || '图表导出失败')
   }
 }
 
@@ -521,8 +526,8 @@ async function insertReference(kind: 'rich_text' | 'presentation') {
     }
     references.value = [reference, ...references.value]
     ElMessage.success(kind === 'rich_text' ? '图表已插入文档' : '已建立 PPT 配图引用')
-  } catch (error: any) {
-    ElMessage.error(error?.response?.data?.detail || error?.message || '建立图表引用失败')
+  } catch (error) {
+    ElMessage.error((error as ApiRequestError)?.response?.data?.detail || (error as ApiRequestError)?.message || '建立图表引用失败')
   }
 }
 

@@ -314,11 +314,13 @@ import {
   compareWritingDocuments,
   updateWritingWorkbenchPreference,
   type WritingWorkbenchPaneState,
+  type WritingWorkbenchPreference,
   type WritingAiTarget,
   type WritingDocumentComparison,
   type WritingDirectoryNode,
   type WritingProjectDocument
 } from '@/api/writing'
+import type { ApiRequestError } from '@/api/client'
 
 type PaneSide = 'left' | 'right'
 type WorkbenchPreset =
@@ -597,8 +599,8 @@ async function createDiagram() {
     diagramCreatorVisible.value = false
     preset.value = 'custom'
     schedulePersist()
-  } catch (error: any) {
-    ElMessage.error(error?.response?.data?.detail || '创建图表失败')
+  } catch (error) {
+    ElMessage.error((error as ApiRequestError)?.response?.data?.detail || '创建图表失败')
   } finally {
     creatingDiagram.value = false
   }
@@ -946,10 +948,10 @@ function normalizeStoredPane(
   return { pane: normalized, repaired: false }
 }
 
-function applyStoredPreference(value: any, hydratePanes = true) {
+function applyStoredPreference(value: WritingWorkbenchPreference, hydratePanes = true) {
   preferenceRevision.value = Number(value.revision || 0)
   if (!hydratePanes) return false
-  preset.value = value.preset === 'comparison' ? 'document_presentation' : value.preset || props.initialPreset || 'writing'
+  preset.value = (value.preset as string) === 'comparison' ? 'document_presentation' : value.preset || props.initialPreset || 'writing'
   splitPercent.value = Math.max(28, Math.min(72, Number(value.split_percent || 42)))
   maximizedPane.value = value.maximized_pane || undefined
   const storedLeft = value.panes?.left as WritingWorkbenchPaneState | undefined
@@ -999,9 +1001,9 @@ async function persistPreference() {
     const saved = await updateWritingWorkbenchPreference(props.projectId, preferencePayload())
     applyStoredPreference(saved, false)
     preferenceState.value = 'saved'
-  } catch (error: any) {
+  } catch (error) {
     preferenceState.value = 'error'
-    if (error?.response?.status === 409) {
+    if ((error as ApiRequestError)?.response?.status === 409) {
       const current = await getWritingWorkbenchPreference(props.projectId)
       applyStoredPreference(current)
       ElMessage.warning('布局已由另一设备更新，已载入最新版本')

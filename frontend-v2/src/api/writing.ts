@@ -615,7 +615,7 @@ export interface DiagramCell {
   parent?: string
   attrs?: Record<string, any>
   data?: Record<string, any>
-  [key: string]: any
+  [key: string]: unknown
 }
 
 export interface DiagramDocumentState {
@@ -2181,7 +2181,7 @@ export function updateWorkbookCells(
   projectId: string,
   documentId: string,
   sheetName: string,
-  payload: { cells: Array<{ coordinate: string; value: any }>; expected_revision: number; actor?: string }
+  payload: { cells: Array<{ coordinate: string; value: string | number | boolean | null }>; expected_revision: number; actor?: string }
 ) {
   return apiClient.patch(
     `${documentBase(projectId, documentId)}/workbook/sheets/${encodeURIComponent(sheetName)}/cells`,

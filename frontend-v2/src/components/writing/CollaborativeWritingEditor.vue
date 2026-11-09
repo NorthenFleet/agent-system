@@ -280,6 +280,7 @@ import {
 } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import DocumentOutlineTree from '@/components/writing/DocumentOutlineTree.vue'
+import type { ApiErrorDetailMessage, ApiRequestError } from '@/api/client'
 import {
   AssetImage, Citation,
   MathBlock,
@@ -1665,7 +1666,7 @@ function formatTime(value: string) {
 }
 
 function errorMessage(error: unknown, fallback: string) {
-  const detail = (error as any)?.response?.data?.detail
+  const detail = (error as ApiRequestError<string | ApiErrorDetailMessage>)?.response?.data?.detail
   if (typeof detail === 'string') return detail
   if (detail?.message) return detail.message
   return fallback

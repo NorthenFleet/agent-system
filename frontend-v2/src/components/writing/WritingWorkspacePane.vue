@@ -120,6 +120,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from 'vue'
 import CollaborativeWritingEditor from './CollaborativeWritingEditor.vue'
+import type { ApiRequestError } from '@/api/client'
 import PresentationWorkspace from './PresentationWorkspace.vue'
 import WritingAiPane from './WritingAiPane.vue'
 import {
@@ -272,7 +273,7 @@ function invalidateOfficeRequests() {
   officeCheckLoading.value = false
 }
 
-function errorMessage(error: any, fallback: string) {
+function errorMessage(error: ApiRequestError, fallback: string) {
   const detail = error?.response?.data?.detail
   return typeof detail === 'string' ? detail : error?.message || fallback
 }
@@ -288,7 +289,7 @@ async function loadOfficeStatus(
   let status: GenOfficeReadOnlyStatus
   try {
     status = await getGenOfficeStatus()
-  } catch (error: any) {
+  } catch (error) {
     status = {
       installed: false,
       reachable: false,
@@ -302,7 +303,7 @@ async function loadOfficeStatus(
         docs_apply: false,
         visible_editor: false
       },
-      reason: errorMessage(error, '无法获取 GenOffice 引擎状态')
+      reason: errorMessage(error as ApiRequestError, '无法获取 GenOffice 引擎状态')
     }
   } finally {
     if (isCurrentOfficeRequest(context)) officeStatusLoading.value = false
@@ -328,9 +329,9 @@ async function loadOfficeProof(refreshStatus = false) {
     const blob = await getDocumentGenOfficeProof(context.projectId, context.documentId)
     if (!isCurrentOfficeRequest(context)) return
     officeProofUrl.value = URL.createObjectURL(blob)
-  } catch (error: any) {
+  } catch (error) {
     if (!isCurrentOfficeRequest(context)) return
-    officeProofError.value = errorMessage(error, 'Office 校样加载失败')
+    officeProofError.value = errorMessage(error as ApiRequestError, 'Office 校样加载失败')
   } finally {
     if (isCurrentOfficeRequest(context)) officeProofLoading.value = false
   }
@@ -350,9 +351,9 @@ async function runOfficeCheck() {
     const result = await checkDocumentGenOfficeProof(context.projectId, context.documentId)
     if (!isCurrentOfficeRequest(context)) return
     officeCheck.value = result
-  } catch (error: any) {
+  } catch (error) {
     if (!isCurrentOfficeRequest(context)) return
-    officeProofError.value = errorMessage(error, 'Office 结构检查失败')
+    officeProofError.value = errorMessage(error as ApiRequestError, 'Office 结构检查失败')
   } finally {
     if (isCurrentOfficeRequest(context)) officeCheckLoading.value = false
   }
@@ -365,8 +366,8 @@ async function loadPreview() {
   try {
     const blob = await getDocumentFidelityPreview(props.projectId, props.sourceDocument.id)
     previewUrl.value = URL.createObjectURL(blob)
-  } catch (error: any) {
-    previewError.value = error?.response?.data?.detail || error?.message || 'WPS 预览加载失败'
+  } catch (error) {
+    previewError.value = (error as ApiRequestError)?.response?.data?.detail || (error as ApiRequestError)?.message || 'WPS 预览加载失败'
   } finally {
     previewLoading.value = false
   }
