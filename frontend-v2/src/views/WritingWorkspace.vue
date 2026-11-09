@@ -911,6 +911,9 @@ import { LegendComponent, TooltipComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
 import { ArrowDown, ArrowUp, Delete, Document, EditPen, FolderOpened, Grid, Plus, Refresh, Search, Tickets, UploadFilled, VideoPlay } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import type { UploadFile } from 'element-plus'
+import type { DefaultLabelFormatterCallbackParams, TooltipComponentFormatterCallbackParams } from 'echarts'
+import type { ApiErrorDetailMessage, ApiRequestError } from '@/api/client'
 import { deleteProject, getProjects, updateProject, type Project } from '@/api/projects'
 import PresentationWorkspace from '@/components/writing/PresentationWorkspace.vue'
 import WorkbookWorkspace from '@/components/writing/WorkbookWorkspace.vue'
@@ -990,7 +993,7 @@ const route = useRoute()
 const router = useRouter()
 const md = new MarkdownIt({ html: false, linkify: true, breaks: false })
 const citationPattern = /\[(?:\d+(?:\s*[-–—]\s*\d+)?)(?:\s*[,，;；]\s*\d+(?:\s*[-–—]\s*\d+)?)*\]/g
-md.renderer.rules.text = (tokens: any[], index: number) => md.utils.escapeHtml(tokens[index].content)
+md.renderer.rules.text = (tokens: Array<{ content: string }>, index: number) => md.utils.escapeHtml(tokens[index].content)
   .replace(citationPattern, (value: string) => `<sup class="document-citation" data-document-citation>${value}</sup>`)
 md.renderer.rules.heading_open = (
   tokens: Array<{ map?: [number, number]; attrSet: (name: string, value: string) => void }>,
@@ -1770,7 +1773,7 @@ function openDocumentDialog(documentItem?: WritingProjectDocument) {
   documentDialogVisible.value = true
 }
 
-function handleDocumentFileChange(file: any) {
+function handleDocumentFileChange(file: UploadFile) {
   documentUploadFile.value = file.raw as File
 }
 
@@ -1946,7 +1949,7 @@ async function reviewCourseExecutionPoint(
   }
 }
 
-async function importCourseDocx(uploadFile: any) {
+async function importCourseDocx(uploadFile: UploadFile) {
   const file = uploadFile?.raw as File | undefined
   if (!selectedProjectId.value || !file) return
   importingDocx.value = true
@@ -2320,7 +2323,10 @@ function renderGraph() {
     ? [{ name: '章节' }, { name: '概念' }]
     : [{ name: '章节' }, { name: '论点' }]
   graphChart.setOption({
-    tooltip: { formatter: (params: any) => params.data.detail || `${params.data.name}<br/>${params.data.type}` },
+    tooltip: { formatter: (params: TooltipComponentFormatterCallbackParams) => {
+      const data = (params as DefaultLabelFormatterCallbackParams).data as { detail?: string; name?: string; type?: string }
+      return data.detail || `${data.name}<br/>${data.type}`
+    } },
     legend: { data: categories.map(row => row.name), top: 0, textStyle: { color: '#aeb8c6' } },
     series: [{
       type: 'graph', layout: 'force', roam: true, draggable: true, categories,
@@ -2338,7 +2344,7 @@ function renderGraph() {
   }, true)
   graphChart.off('click')
   graphChart.on('click', event => {
-    if (event.dataType === 'node') selectedGraphNode.value = graphData.value?.nodes.find(node => node.id === (event.data as any).id)
+    if (event.dataType === 'node') selectedGraphNode.value = graphData.value?.nodes.find(node => node.id === (event.data as { id?: string }).id)
   })
   graphChart.resize()
 }
@@ -2569,7 +2575,7 @@ function formatFileSize(value: number) {
 }
 
 function errorMessage(error: unknown, fallback: string) {
-  const detail = (error as any)?.response?.data?.detail
+  const detail = (error as ApiRequestError<string | ApiErrorDetailMessage>)?.response?.data?.detail
   if (typeof detail === 'string') return detail
   if (detail && typeof detail.message === 'string') return detail.message
   return fallback

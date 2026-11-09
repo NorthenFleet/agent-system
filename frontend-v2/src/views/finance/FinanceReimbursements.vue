@@ -301,7 +301,12 @@ const fetchStatistics = async () => {
 const fetchList = async () => {
   loading.value = true
   try {
-    const params: any = {
+    const params: {
+      page: number
+      page_size: number
+      status?: string
+      category?: string
+    } = {
       page: page.value,
       page_size: pageSize.value
     }
@@ -346,7 +351,7 @@ const createReimbursement = async () => {
 }
 
 // 查看详情
-const viewDetail = async (row: any) => {
+const viewDetail = async (row: WorkflowReimbursement) => {
   try {
     const res = await request.get(`/finance/workflow/reimbursements/${row.id}`)
     currentReimbursement.value = res.data
@@ -357,7 +362,7 @@ const viewDetail = async (row: any) => {
 }
 
 // 提交报销单
-const submitReimbursement = async (row: any) => {
+const submitReimbursement = async (row: WorkflowReimbursement) => {
   try {
     await ElMessageBox.confirm('确认提交该报销单？提交后将启动审批流程。', '提示', {
       type: 'warning'
@@ -373,7 +378,7 @@ const submitReimbursement = async (row: any) => {
 }
 
 // 删除报销单
-const deleteReimbursement = async (row: any) => {
+const deleteReimbursement = async (row: WorkflowReimbursement) => {
   try {
     await ElMessageBox.confirm('确认删除该报销单？此操作不可恢复。', '警告', {
       type: 'warning'

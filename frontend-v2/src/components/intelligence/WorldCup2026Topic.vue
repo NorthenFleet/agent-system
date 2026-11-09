@@ -103,6 +103,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
+import type { ApiRequestError } from '@/api/client'
 import { Refresh, Search } from '@element-plus/icons-vue'
 import {
   getWorldCup2026Matches,
@@ -178,8 +179,8 @@ async function loadData() {
     const [summaryData, matchesData] = await Promise.all([getWorldCup2026Summary(), getWorldCup2026Matches()])
     summary.value = summaryData
     matches.value = matchesData.matches || []
-  } catch (error: any) {
-    ElMessage.error(error?.response?.data?.detail || '世界杯专题数据加载失败')
+  } catch (error) {
+    ElMessage.error((error as ApiRequestError)?.response?.data?.detail || '世界杯专题数据加载失败')
   } finally {
     loading.value = false
   }
@@ -190,8 +191,8 @@ async function syncData() {
     const result = await syncWorldCup2026()
     ElMessage.success(`已同步 ${result.completed} 场赛果、${result.goals} 个进球`)
     await loadData()
-  } catch (error: any) {
-    ElMessage.error(error?.response?.data?.detail || '世界杯数据同步失败')
+  } catch (error) {
+    ElMessage.error((error as ApiRequestError)?.response?.data?.detail || '世界杯数据同步失败')
   } finally {
     syncing.value = false
   }

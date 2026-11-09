@@ -372,11 +372,14 @@ function renderTrendChart() {
   }
   trendChart = echarts.init(trendChartRef.value)
 
+  // echarts v6 类型未声明 axisValue（运行时由坐标轴 tooltip 注入），以结构类型收窄
+  type AxisTooltipItem = { axisValue?: string; value?: unknown }
+
   const option: EChartsOption = {
     tooltip: {
       trigger: 'axis',
-      formatter: (params: any) => {
-        const p = params[0]
+      formatter: params => {
+        const p = (params as AxisTooltipItem[])[0]
         return `${p.axisValue}<br/>健康评分: ${p.value}`
       }
     },

@@ -167,6 +167,7 @@ import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Connection, List, Clock, AlarmClock, CircleClose } from '@element-plus/icons-vue'
 import apiClient from '@/api/client'
+import type { ApiRequestError } from '@/api/client'
 
 // Data
 const status = ref<any>(null)
@@ -187,7 +188,7 @@ const fetchStatus = async () => {
     const res = await apiClient.get('/api/v2/scheduler/status')
     status.value = res.data
     dags.value = res.data.dags || []
-  } catch (e: any) {
+  } catch (e) {
     console.error('Failed to fetch scheduler status:', e)
   }
 }
@@ -196,7 +197,7 @@ const fetchQueueSummary = async () => {
   try {
     const res = await apiClient.get('/api/v2/scheduler/queue-summary')
     queueSummary.value = res.data
-  } catch (e: any) {
+  } catch (e) {
     console.error('Failed to fetch queue summary:', e)
   }
 }
@@ -207,8 +208,8 @@ const triggerRun = async () => {
     await apiClient.post('/api/v2/scheduler/dags/dev_loop_task_pipeline/dagRuns')
     ElMessage.success('触发成功，请等待调度系统响应')
     await refreshAll()
-  } catch (e: any) {
-    ElMessage.error('触发失败: ' + (e.response?.data?.detail || e.message))
+  } catch (e) {
+    ElMessage.error('触发失败: ' + ((e as ApiRequestError).response?.data?.detail || (e as ApiRequestError).message))
   } finally {
     triggering.value = false
   }
@@ -218,14 +219,16 @@ const refreshAll = async () => {
   await Promise.all([fetchStatus(), fetchQueueSummary()])
 }
 
-const togglePause = async (dag: any) => {
+interface SchedulerDagRow { dag_id: string; is_paused: boolean }
+
+const togglePause = async (dag: SchedulerDagRow) => {
   try {
     await apiClient.patch(`/api/v2/scheduler/dags/${dag.dag_id}`, {
       is_paused: !dag.is_paused
     })
     ElMessage.success(`${dag.is_paused ? '已恢复' : '已暂停'}调度`)
     await refreshAll()
-  } catch (e: any) {
+  } catch (e) {
     ElMessage.error('操作失败')
   }
 }
@@ -236,7 +239,7 @@ const showRunHistory = async (dagId: string) => {
     const res = await apiClient.get(`/api/v2/scheduler/dags/${dagId}/dagRuns?limit=20`)
     dagRuns.value = res.data.dag_runs || []
     showHistoryDialog.value = true
-  } catch (e: any) {
+  } catch (e) {
     ElMessage.error('获取历史失败')
   }
 }
@@ -246,7 +249,7 @@ const showTaskInstances = async (dagId: string, dagRunId: string) => {
     const res = await apiClient.get(`/api/v2/scheduler/dags/${dagId}/dagRuns/${dagRunId}/taskInstances`)
     taskInstances.value = res.data.task_instances || []
     showTaskDialog.value = true
-  } catch (e: any) {
+  } catch (e) {
     ElMessage.error('获取任务实例失败')
   }
 }

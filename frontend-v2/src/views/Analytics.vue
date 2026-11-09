@@ -74,6 +74,7 @@ import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import * as echarts from 'echarts'
 import type { EChartsOption } from 'echarts'
+import type { DefaultLabelFormatterCallbackParams } from 'echarts'
 import {
   getTaskTrend,
   getAgentProductivity,
@@ -412,8 +413,8 @@ function updateAgentProductivityChart() {
     tooltip: {
       ...chartTooltip('axis'),
       trigger: 'axis',
-      formatter: (params: any) => {
-        const idx = params[0].dataIndex
+      formatter: params => {
+        const idx = (params as DefaultLabelFormatterCallbackParams[])[0].dataIndex
         const a = agentProductivity.value[idx]
         return `${names[idx]}<br/>
           完成率: ${rates[idx]}%<br/>
@@ -429,8 +430,8 @@ function updateAgentProductivityChart() {
       type: 'bar',
       data: rates,
       itemStyle: {
-        color: (params: any) => {
-          const v = params.value
+        color: (params: DefaultLabelFormatterCallbackParams) => {
+          const v = params.value as number
           if (v >= 80) return chartTheme.success
           if (v >= 60) return chartTheme.warning
           return chartTheme.danger

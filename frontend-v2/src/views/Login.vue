@@ -77,6 +77,7 @@ import { useRouter } from 'vue-router'
 import { User, Lock } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import type { FormInstance } from 'element-plus'
+import type { ApiRequestError } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 
 const router = useRouter()
@@ -108,8 +109,8 @@ async function handleLogin() {
     await authStore.login(form.username, form.password)
     ElMessage.success('登录成功')
     router.push('/')
-  } catch (e: any) {
-    ElMessage.error(e.response?.data?.detail || '登录失败，请检查用户名和密码')
+  } catch (e) {
+    ElMessage.error((e as ApiRequestError).response?.data?.detail || '登录失败，请检查用户名和密码')
   }
 }
 </script>

@@ -396,6 +396,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import type { ApiRequestError } from '@/api/client'
 import { Connection, Delete, DocumentAdd, Edit, Monitor, Plus, Promotion, Refresh } from '@element-plus/icons-vue'
 import { getProjects, type Project } from '@/api/projects'
 import {
@@ -769,8 +770,8 @@ async function syncRuntimeHealth(runtime: ProductRuntimeInstance) {
     const result = await syncProductRuntimeInstanceHealth(selectedProduct.value.id, runtime.id)
     await loadProducts()
     ElMessage.success(`${runtime.name}：${runtimeLabel(result.runtime_instance.state)}`)
-  } catch (error: any) {
-    ElMessage.error(error?.response?.data?.detail || '运行健康同步失败')
+  } catch (error) {
+    ElMessage.error((error as ApiRequestError)?.response?.data?.detail || '运行健康同步失败')
   } finally { syncingRuntimeId.value = '' }
 }
 async function syncAllRuntimeHealth() {
@@ -782,8 +783,8 @@ async function syncAllRuntimeHealth() {
     const skipped = result.results.filter(row => row.skipped).length
     await loadProducts()
     ElMessage.success(synced ? `已同步 ${synced} 个运行实例${skipped ? `，${skipped} 个未配置检查地址` : ''}` : '没有可同步的运行实例')
-  } catch (error: any) {
-    ElMessage.error(error?.response?.data?.detail || '运行健康同步失败')
+  } catch (error) {
+    ElMessage.error((error as ApiRequestError)?.response?.data?.detail || '运行健康同步失败')
   } finally { syncingHealth.value = false }
 }
 

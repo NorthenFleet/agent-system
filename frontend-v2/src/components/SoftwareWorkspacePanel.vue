@@ -337,6 +337,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import MarkdownIt from 'markdown-it'
 import { ElMessage } from 'element-plus'
+import type { ApiRequestError } from '@/api/client'
 import {
   Check, CircleCheck, Clock, Connection, Cpu, Document, FolderOpened,
   Minus, Plus, Refresh, Search, Share, Warning
@@ -465,9 +466,9 @@ async function loadWorkspace() {
         || workspace.value.documents[0]
       if (preferred) await loadDocument(preferred.path)
     }
-  } catch (cause: any) {
+  } catch (cause) {
     workspace.value = null
-    error.value = cause?.response?.data?.detail || cause?.message || '研发仓库读取失败'
+    error.value = (cause as ApiRequestError)?.response?.data?.detail || (cause as ApiRequestError)?.message || '研发仓库读取失败'
   } finally {
     loading.value = false
   }
@@ -477,8 +478,8 @@ async function loadDocument(path: string) {
   documentLoading.value = true
   try {
     selectedDocument.value = await getProjectSoftwareDocument(props.project.id, path)
-  } catch (cause: any) {
-    error.value = cause?.response?.data?.detail || '文档读取失败'
+  } catch (cause) {
+    error.value = (cause as ApiRequestError)?.response?.data?.detail || '文档读取失败'
   } finally {
     documentLoading.value = false
   }
@@ -498,8 +499,8 @@ async function loadGitRepositories() {
     const selected = gitRepositories.value.find(item => item.repository_id === selectedGitRepositoryId.value)
       || gitRepositories.value[0]
     if (selected) selectGitRepository(selected)
-  } catch (cause: any) {
-    gitError.value = gitErrorMessage(cause, 'Git 仓库列表读取失败')
+  } catch (cause) {
+    gitError.value = gitErrorMessage(cause as ApiRequestError,'Git 仓库列表读取失败')
   } finally {
     gitLoading.value = false
   }
@@ -528,9 +529,9 @@ async function openGitDiff(change: SoftwareGitChange, staged: boolean) {
   gitError.value = ''
   try {
     gitDiff.value = await getProjectSoftwareGitDiff(props.project.id, selectedGitRepositoryId.value, change.path, staged)
-  } catch (cause: any) {
+  } catch (cause) {
     gitDiff.value = null
-    gitError.value = gitErrorMessage(cause, 'Git 差异读取失败')
+    gitError.value = gitErrorMessage(cause as ApiRequestError,'Git 差异读取失败')
   } finally {
     gitDiffLoading.value = false
   }
@@ -544,8 +545,8 @@ async function stagePaths(paths: string[]) {
     setActiveGitStatus(await stageProjectSoftwareFiles(props.project.id, selectedGitRepositoryId.value, paths))
     ElMessage.success(paths.length === 1 ? '已暂存更改' : `已暂存 ${paths.length} 项更改`)
     await refreshSelectedGitDiff()
-  } catch (cause: any) {
-    gitError.value = gitErrorMessage(cause, '暂存失败')
+  } catch (cause) {
+    gitError.value = gitErrorMessage(cause as ApiRequestError,'暂存失败')
     ElMessage.error(gitError.value)
   } finally {
     gitLoading.value = false
@@ -560,8 +561,8 @@ async function unstagePaths(paths: string[]) {
     setActiveGitStatus(await unstageProjectSoftwareFiles(props.project.id, selectedGitRepositoryId.value, paths))
     ElMessage.success(paths.length === 1 ? '已取消暂存' : `已取消暂存 ${paths.length} 项更改`)
     await refreshSelectedGitDiff()
-  } catch (cause: any) {
-    gitError.value = gitErrorMessage(cause, '取消暂存失败')
+  } catch (cause) {
+    gitError.value = gitErrorMessage(cause as ApiRequestError,'取消暂存失败')
     ElMessage.error(gitError.value)
   } finally {
     gitLoading.value = false
@@ -581,8 +582,8 @@ async function commitStagedChanges() {
     gitDiff.value = null
     ElMessage.success(`${status.repository_name} 提交成功：${status.commit}`)
     await loadWorkspace()
-  } catch (cause: any) {
-    gitError.value = gitErrorMessage(cause, '提交失败')
+  } catch (cause) {
+    gitError.value = gitErrorMessage(cause as ApiRequestError,'提交失败')
     ElMessage.error(gitError.value)
   } finally {
     gitCommitting.value = false
@@ -602,7 +603,7 @@ async function refreshSelectedGitDiff() {
   await openGitDiff(change, staged)
 }
 
-function gitErrorMessage(cause: any, fallback: string) {
+function gitErrorMessage(cause: ApiRequestError, fallback: string) {
   const detail = cause?.response?.data?.detail || cause?.message || fallback
   const labels: Record<string, string> = {
     nothing_staged: '没有已暂存的更改', invalid_git_path: '无效的 Git 文件路径',

@@ -20,6 +20,7 @@
 </template>
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import type { ApiRequestError } from '@/api/client'
 import { financeApi, formatMoney, type Dashboard } from '@/api/finance'
 const dashboard = ref<Dashboard | null>(null); const loading = ref(false); const error = ref('')
 const metrics = computed(() => {
@@ -36,7 +37,7 @@ const metrics = computed(() => {
 })
 const labels: Record<string, string> = { draft: '草稿', submitted: '已提交', in_review: '审批中', returned: '已退回', approved: '已通过', payment_pending: '待付款', paid: '已付款', archived: '已归档', rejected: '已驳回', cancelled: '已取消' }
 const statusLabel = (value: string) => labels[value] || value
-async function load() { loading.value = true; error.value = ''; try { dashboard.value = await financeApi.dashboard() } catch (e: any) { error.value = e?.response?.data?.detail?.message || '财务总览加载失败' } finally { loading.value = false } }
+async function load() { loading.value = true; error.value = ''; try { dashboard.value = await financeApi.dashboard() } catch (e) { error.value = (e as ApiRequestError<{ message?: string }>)?.response?.data?.detail?.message || '财务总览加载失败' } finally { loading.value = false } }
 onMounted(load)
 </script>
 <style scoped>

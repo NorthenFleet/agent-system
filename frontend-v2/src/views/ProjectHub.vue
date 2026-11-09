@@ -411,6 +411,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Setting } from '@element-plus/icons-vue'
 import { getProjects, updateProject, type Project } from '@/api/projects'
+import type { ApiRequestError } from '@/api/client'
 import {
   bindProjectMissionPlanning,
   decideMissionPlanningApproval,
@@ -656,7 +657,7 @@ async function saveProjectModules() {
   savingModules.value = true
   try {
     const response = await updateProject(moduleProject.value.id, { enabled_modules: moduleSelection.value })
-    const updated = (response as any).project || response
+    const updated = (response as { project?: Project }).project || response
     updateProjectInList(updated)
     moduleDialogVisible.value = false
     ElMessage.success('项目模块已更新')
@@ -676,7 +677,7 @@ function openModule(project: Project, module: ProjectModuleTile) {
 }
 
 function errorDetail(error: unknown, fallback: string) {
-  const detail = (error as any)?.response?.data?.detail
+  const detail = (error as ApiRequestError)?.response?.data?.detail
   return typeof detail === 'string' ? detail : fallback
 }
 

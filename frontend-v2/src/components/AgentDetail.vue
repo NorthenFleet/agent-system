@@ -113,6 +113,7 @@ import { useAgentsStore, type Agent } from '@/stores/agents'
 import HeartbeatIndicator from './common/HeartbeatIndicator.vue'
 import HealthBar from './agent/HealthBar.vue'
 import VChart from 'vue-echarts'
+import type { TooltipComponentFormatterCallbackParams } from 'echarts'
 import { use } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
 import { LineChart } from 'echarts/charts'
@@ -160,11 +161,14 @@ const trendOption = computed(() => {
   const lastScore = scores[scores.length - 1]
   const lineColor = lastScore >= 80 ? '#22c55e' : lastScore >= 50 ? '#eab308' : '#ef4444'
 
+// echarts v6 类型未声明 axisValue（运行时由坐标轴 tooltip 注入），以结构类型收窄
+type AxisTooltipItem = { axisValue?: string; value?: unknown }
+
   return {
     tooltip: {
       trigger: 'axis',
-      formatter: (params: any) => {
-        const item = params[0]
+      formatter: (params: TooltipComponentFormatterCallbackParams) => {
+        const item = (params as AxisTooltipItem[])[0]
         return `${item.axisValue}<br/>健康度: ${item.value}`
       }
     },

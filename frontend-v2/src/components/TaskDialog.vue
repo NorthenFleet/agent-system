@@ -140,6 +140,7 @@
 import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import type { FormInstance } from 'element-plus'
+import type { ApiRequestError } from '@/api/client'
 import type { Task, TaskCreate, TaskUpdate } from '@/stores/tasks'
 import { useTasksStore } from '@/stores/tasks'
 import TaskRecommendation from './task/TaskRecommendation.vue'
@@ -323,8 +324,8 @@ async function handleSubmit() {
       ElMessage.success('任务已创建')
     }
     handleClose()
-  } catch (e: any) {
-    ElMessage.error(e.response?.data?.detail || '操作失败')
+  } catch (e) {
+    ElMessage.error((e as ApiRequestError).response?.data?.detail || '操作失败')
   } finally {
     loading.value = false
   }

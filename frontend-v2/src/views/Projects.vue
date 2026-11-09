@@ -860,6 +860,7 @@
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import type { ApiRequestError } from '@/api/client'
 import { ArrowDown, ArrowUp, Delete, Share } from '@element-plus/icons-vue'
 import OneSimArchitecturePanel from '@/components/OneSimArchitecturePanel.vue'
 import SoftwareWorkspacePanel from '@/components/SoftwareWorkspacePanel.vue'
@@ -1404,9 +1405,9 @@ async function loadCodexRunnerStatus(force = false) {
   codexHealthError.value = ''
   try {
     codexStatus.value = await getCodexStatus(force)
-  } catch (error: any) {
+  } catch (error) {
     codexStatus.value = null
-    codexHealthError.value = error?.response?.data?.detail || error?.message || 'Runner 健康检查失败'
+    codexHealthError.value = (error as ApiRequestError)?.response?.data?.detail || (error as ApiRequestError)?.message || 'Runner 健康检查失败'
   } finally {
     checkingCodexHealth.value = false
   }
@@ -1470,8 +1471,8 @@ async function generateTaskDevelopmentPlan(task: ProjectTask) {
     taskCodexInstructions[task.id] = ''
     ElMessage.success('计划已生成并完成智能体预审，等待管理员批准')
     await loadDevelopmentPlans()
-  } catch (error: any) {
-    ElMessage.error(error?.response?.data?.detail || '自动化计划生成失败')
+  } catch (error) {
+    ElMessage.error((error as ApiRequestError)?.response?.data?.detail || '自动化计划生成失败')
   } finally {
     const done = new Set(creatingPlanIds.value)
     done.delete(task.id)
@@ -1507,8 +1508,8 @@ async function generateProjectDevelopmentPlans() {
     }
     ElMessage.success(`已生成 ${created} 个任务计划，等待管理员逐项批准`)
     await loadDevelopmentPlans()
-  } catch (error: any) {
-    ElMessage.error(`${created ? `已生成 ${created} 个；` : ''}${error?.response?.data?.detail || '批量生成计划失败'}`)
+  } catch (error) {
+    ElMessage.error(`${created ? `已生成 ${created} 个；` : ''}${(error as ApiRequestError)?.response?.data?.detail || '批量生成计划失败'}`)
     await loadDevelopmentPlans()
   } finally {
     autoDispatchingProject.value = false
@@ -1534,8 +1535,8 @@ async function generatePointDevelopmentPlan(task: ProjectTask, point: Developmen
     })
     ElMessage.success('子任务计划已生成，等待管理员批准')
     await loadDevelopmentPlans()
-  } catch (error: any) {
-    ElMessage.error(error?.response?.data?.detail || '子任务计划生成失败')
+  } catch (error) {
+    ElMessage.error((error as ApiRequestError)?.response?.data?.detail || '子任务计划生成失败')
   } finally {
     const done = new Set(creatingPlanIds.value)
     done.delete(point.id)
@@ -1570,8 +1571,8 @@ async function decidePlan(plan: DevelopmentPlan, action: 'approve' | 'revise' | 
     await decideDevelopmentPlan(plan.id, { action, comment, auto_execute: action === 'approve' })
     ElMessage.success(action === 'approve' ? '已批准，Codex 多角色 Loop 开始执行' : action === 'revise' ? '已退回修改' : '计划已拒绝')
     await Promise.all([loadDevelopmentPlans(), loadCodexJobs(), loadCodexLoops()])
-  } catch (error: any) {
-    ElMessage.error(error?.response?.data?.detail || '计划审批失败')
+  } catch (error) {
+    ElMessage.error((error as ApiRequestError)?.response?.data?.detail || '计划审批失败')
   } finally {
     const done = new Set(decidingPlanIds.value)
     done.delete(plan.id)
@@ -1596,8 +1597,8 @@ async function retryPlanIntegration(plan: DevelopmentPlan) {
     await retryDevelopmentPlanIntegration(plan.id)
     ElMessage.success('执行结果已合入集成分支')
     await Promise.all([loadDevelopmentPlans(), loadCodexLoops()])
-  } catch (error: any) {
-    ElMessage.error(error?.response?.data?.detail || '集成分支仍存在冲突')
+  } catch (error) {
+    ElMessage.error((error as ApiRequestError)?.response?.data?.detail || '集成分支仍存在冲突')
   } finally {
     const done = new Set(decidingPlanIds.value)
     done.delete(plan.id)
@@ -1629,8 +1630,8 @@ async function redispatchPlanExecution(plan: DevelopmentPlan) {
     await redispatchDevelopmentPlan(plan.id)
     ElMessage.success('已创建新的隔离 Loop，原执行历史继续保留')
     await Promise.all([loadDevelopmentPlans(), loadCodexJobs(), loadCodexLoops()])
-  } catch (error: any) {
-    ElMessage.error(error?.response?.data?.detail || '计划重新派发失败')
+  } catch (error) {
+    ElMessage.error((error as ApiRequestError)?.response?.data?.detail || '计划重新派发失败')
   } finally {
     const done = new Set(decidingPlanIds.value)
     done.delete(plan.id)
@@ -1994,8 +1995,8 @@ async function syncWorkdraft() {
     })
     ElMessage.success('已生成 Markdown 工作稿并更新章节绑定')
     await loadProjects()
-  } catch (error: any) {
-    const message = error?.response?.data?.detail || '同步 Word 原文失败'
+  } catch (error) {
+    const message = (error as ApiRequestError)?.response?.data?.detail || '同步 Word 原文失败'
     ElMessage.error(message)
   } finally {
     syncingWorkdraft.value = false
@@ -2116,11 +2117,11 @@ async function loadProjectSidecar(projectId: string) {
     if (requestSequence !== sidecarRequestSequence.value || selectedProjectId.value !== projectId) return
     projectContext.value = context
     chatMessages.value = conversation.messages || conversation.conversation || []
-  } catch (error: any) {
+  } catch (error) {
     if (requestSequence !== sidecarRequestSequence.value || selectedProjectId.value !== projectId) return
     projectContext.value = null
     chatMessages.value = []
-    sidecarError.value = error?.response?.data?.detail || error?.message || '项目背景加载失败'
+    sidecarError.value = (error as ApiRequestError)?.response?.data?.detail || (error as ApiRequestError)?.message || '项目背景加载失败'
   } finally {
     if (requestSequence === sidecarRequestSequence.value && selectedProjectId.value === projectId) {
       sidecarLoading.value = false

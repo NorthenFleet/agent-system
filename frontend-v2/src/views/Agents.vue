@@ -489,6 +489,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { Loading, Refresh } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
+import type { ApiRequestError } from '@/api/client'
 import { useAgentsStore, type Agent } from '@/stores/agents'
 import {
   getAgentGraphMemoryGraph,
@@ -830,8 +831,8 @@ async function loadGraphMemory(agentId: string) {
     memoryTotal.value = nodes.total
     memoryGraph.value = graph
     memoryShares.value = shares.shares
-  } catch (error: any) {
-    memoryError.value = error?.response?.data?.detail || '记忆服务暂时不可用'
+  } catch (error) {
+    memoryError.value = (error as ApiRequestError)?.response?.data?.detail || '记忆服务暂时不可用'
   } finally {
     if (selectedAgent.value?.agent_id === agentId) memoryLoading.value = false
   }
@@ -851,8 +852,8 @@ async function loadMemoryNodes(offset: number) {
     memoryNodes.value = result.nodes
     memoryTotal.value = result.total
     memoryPage.value = Math.floor(offset / memoryPageSize) + 1
-  } catch (error: any) {
-    ElMessage.error(error?.response?.data?.detail || '记忆列表读取失败')
+  } catch (error) {
+    ElMessage.error((error as ApiRequestError)?.response?.data?.detail || '记忆列表读取失败')
   }
 }
 
@@ -869,9 +870,9 @@ async function showMemoryNode(node: GraphMemoryNode) {
   try {
     const result = await getAgentGraphMemoryNode(agentId, node.id)
     memoryDetail.value = result.node
-  } catch (error: any) {
+  } catch (error) {
     memoryDetailVisible.value = false
-    ElMessage.error(error?.response?.data?.detail || '记忆内容读取失败')
+    ElMessage.error((error as ApiRequestError)?.response?.data?.detail || '记忆内容读取失败')
   } finally {
     memoryDetailLoading.value = false
   }

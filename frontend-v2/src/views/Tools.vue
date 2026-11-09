@@ -208,6 +208,7 @@ import {
   type WebCrawlerResult,
   type WebCrawlerStatus
 } from '@/api/openclaw'
+import type { ApiRequestError } from '@/api/client'
 
 const loading = ref(false)
 const keyword = ref('')
@@ -288,9 +289,9 @@ async function runCrawler() {
   try {
     crawlerResult.value = await crawlWebPage(url, crawlerQuery.value.trim())
     ElMessage.success('网页抓取完成')
-  } catch (error: any) {
+  } catch (error) {
     console.error(error)
-    ElMessage.error(error?.response?.data?.detail || '网页抓取失败')
+    ElMessage.error((error as ApiRequestError)?.response?.data?.detail || '网页抓取失败')
   } finally {
     crawlLoading.value = false
   }
