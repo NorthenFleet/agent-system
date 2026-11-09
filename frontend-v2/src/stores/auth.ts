@@ -8,7 +8,7 @@ import {
   logout as apiLogout,
   refreshToken as apiRefreshToken
 } from '@/api/auth'
-import type { User } from '@/api/auth'
+import type { LoginResponse, User } from '@/api/auth'
 
 export type { User } from '@/api/auth'
 
@@ -55,7 +55,7 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.removeItem('jwt_auth_mode')
   }
 
-  function persistSession(data: any, mode: 'authenticated' | 'development') {
+  function persistSession(data: LoginResponse, mode: 'authenticated' | 'development') {
     token.value = data.access_token
     refreshToken.value = data.refresh_token || null
     user.value = data.user
@@ -131,8 +131,8 @@ export const useAuthStore = defineStore('auth', () => {
     if (!refreshToken.value) return false
     try {
       const data = await apiRefreshToken(refreshToken.value)
-      const nextToken = (data as any).access_token as string
-      const nextRefreshToken = ((data as any).refresh_token as string | undefined) || refreshToken.value
+      const nextToken = data.access_token
+      const nextRefreshToken = data.refresh_token || refreshToken.value
       token.value = nextToken
       refreshToken.value = nextRefreshToken
       localStorage.setItem('jwt_token', nextToken)

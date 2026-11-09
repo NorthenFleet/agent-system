@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { getTasks, getTask, createTask, updateTask, deleteTask, addComment, getComments } from '@/api/tasks'
+import type { ApiRequestError } from '@/api/client'
 
 export interface Task {
   id: number
@@ -128,11 +129,11 @@ export const useTasksStore = defineStore('tasks', () => {
       tasks.value = res.tasks
       total.value = res.total
       totalPages.value = res.total_pages
-    } catch (err: any) {
+    } catch (err) {
       tasks.value = []
       total.value = 0
       totalPages.value = 0
-      error.value = err?.response?.data?.detail || '任务总账加载失败'
+      error.value = (err as ApiRequestError)?.response?.data?.detail || '任务总账加载失败'
     } finally {
       loading.value = false
     }

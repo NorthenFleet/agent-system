@@ -67,6 +67,34 @@ interface ElasticAgentInstance {
   development_point_id?: string
 }
 
+/** /api/v3/agents/dashboard 返回的 agent 条目（字段为后端动态拼装，均为可选） */
+export interface DashboardAgent {
+  id?: string
+  agent_id?: string
+  name?: string
+  agent_name?: string
+  status?: string
+  team?: string
+  role?: string
+  current_task?: string
+  current_task_title?: string
+  profile?: { role?: string; team?: string }
+}
+
+/** /api/v3/agents/organization 返回的组织树节点 */
+export interface OrganizationNode {
+  id: string
+  parent_id?: string
+  node_type: ChatAgentNode['node_type']
+  agent_id?: string
+  name?: string
+  emoji?: string
+  title?: string
+  registered?: boolean
+  planned?: boolean
+  order?: number
+}
+
 const nameMap: Record<string, string> = {
   optimus: '擎天柱',
   bumblebee: '大黄蜂',
@@ -90,9 +118,9 @@ const nameMap: Record<string, string> = {
   main: '小梦'
 }
 
-function chineseName(agent: any) {
+function chineseName(agent: DashboardAgent) {
   const id = agent.id || agent.agent_id || agent.agent_id
-  return agent.name || agent.agent_name || nameMap[id] || id
+  return agent.name || agent.agent_name || nameMap[id!] || id
 }
 
 function elasticInstanceName(instance: ElasticAgentInstance) {
@@ -126,8 +154,8 @@ function isActiveElasticInstance(instance: ElasticAgentInstance) {
 
 export async function getChatAgents() {
   const [dashboardRes, organizationRes, instancesRes] = await Promise.all([
-    apiClient.get<{ agents: any[] }>('/api/v3/agents/dashboard'),
-    apiClient.get<{ root: any; nodes: any[] }>('/api/v3/agents/organization'),
+    apiClient.get<{ agents: DashboardAgent[] }>('/api/v3/agents/dashboard'),
+    apiClient.get<{ root: OrganizationNode; nodes: OrganizationNode[] }>('/api/v3/agents/organization'),
     apiClient
       .get<{ instances: ElasticAgentInstance[] }>('/api/v3/agents/instances')
       .catch(() => ({ data: { instances: [] } }))
@@ -136,17 +164,17 @@ export async function getChatAgents() {
   const organization = organizationRes.data
   const elasticInstances = (instancesRes.data.instances || [])
     .filter(instance => instance.type === 'elastic' && instance.base_agent_id && instance.requested_by && isActiveElasticInstance(instance))
-  const agentById = new Map<string, any>()
+  const agentById = new Map<string, DashboardAgent>()
   dashboardAgents.forEach(agent => {
     const id = agent.id || agent.agent_id
     if (id) agentById.set(id, agent)
   })
 
-  const children = new Map<string, any[]>()
+  const children = new Map<string, OrganizationNode[]>()
   const organizationNodes = [organization.root, ...(organization.nodes || [])]
   const organizationNodeIds = new Set(organizationNodes.map(node => node?.id).filter(Boolean))
 
-  function addChildNode(node: any) {
+  function addChildNode(node: OrganizationNode) {
     const key = node.parent_id || ''
     if (!children.has(key)) children.set(key, [])
     children.get(key)!.push(node)
@@ -195,8 +223,8 @@ export async function getChatAgents() {
   const agents: ChatAgent[] = []
   const nodes: ChatAgentNode[] = []
 
-  function walk(node: any, depth: number, path: string[]) {
-    const currentName = node.name || nameMap[node.agent_id] || node.id
+  function walk(node: OrganizationNode, depth: number, path: string[]) {
+    const currentName = node.name || nameMap[node.agent_id!] || node.id
     const currentPath = [...path, currentName]
     let agent: ChatAgent | undefined
 
@@ -205,7 +233,7 @@ export async function getChatAgents() {
       const id = node.agent_id
       agent = {
         id,
-        name: currentName || chineseName(runtimeAgent || { id }),
+        name: currentName || (chineseName(runtimeAgent || { id }) as string),
         role: node.title || runtimeAgent?.role || runtimeAgent?.profile?.role,
         title: node.title,
         status: runtimeAgent?.status || 'idle',

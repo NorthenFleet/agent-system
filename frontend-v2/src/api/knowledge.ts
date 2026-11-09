@@ -74,12 +74,11 @@ export async function searchKnowledge(q: string, limit = 50): Promise<{ query: s
 /** 反向链接 — 后端 neighbors 返回 { neighbors, relations, total } */
 export async function getBacklinks(path: string): Promise<BacklinkItem[]> {
   try {
-    // 后端没有 /api/knowledge/backlinks 端点，用 nodes/{path} 的 neighbors
-    const { data } = await apiClient.get(`/api/knowledge/neighbors/${encodeURIComponent(path)}`, {
+    // neighbors 返回 [{ id, title, type, path }]
+    const { data } = await apiClient.get<{ neighbors?: Array<{ id: string; title?: string; path?: string }> }>(`/api/knowledge/neighbors/${encodeURIComponent(path)}`, {
       params: { limit: 50 }
     })
-    // neighbors 返回 [{ id, title, type, path }]
-    return (data.neighbors || []).map((n: any) => ({
+    return (data.neighbors || []).map(n => ({
       path: n.path || '',
       name: n.title || n.id,
       link: n.title || n.id

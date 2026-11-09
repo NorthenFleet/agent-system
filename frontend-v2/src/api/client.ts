@@ -8,6 +8,19 @@ declare module 'axios' {
   }
 }
 
+/** 后端 API 错误响应载荷（FastAPI HTTPException 的 detail 字段，默认为字符串） */
+export interface ApiErrorData<D = string> {
+  detail?: D
+}
+
+/** detail 为 `{ message }` 对象的形式（部分接口使用） */
+export interface ApiErrorDetailMessage {
+  message?: string
+}
+
+/** axios 请求错误的精确类型，用于 catch 变量标注与 unknown 收窄 */
+export type ApiRequestError<D = string> = AxiosError<ApiErrorData<D>>
+
 const apiClient = axios.create({
   baseURL: '',
   timeout: 15000,
@@ -54,7 +67,7 @@ apiClient.interceptors.request.use(
 // 响应拦截器：统一错误处理
 apiClient.interceptors.response.use(
   (response) => response,
-  async (error: AxiosError) => {
+  async (error: ApiRequestError) => {
     const status = error.response?.status
 
     // Some callers render their own local fallback (for example a missing
@@ -116,7 +129,7 @@ apiClient.interceptors.response.use(
       ElMessage.error('网络连接失败，请检查网络设置')
     } else {
       // 其他错误：展示后端返回的消息（如有）
-      const msg = (error.response?.data as any)?.detail || '请求失败，请稍后重试'
+      const msg = error.response?.data?.detail || '请求失败，请稍后重试'
       ElMessage.error(msg)
     }
 

@@ -30,6 +30,7 @@ export interface LoginResponse {
   token_type: string
   expires_in: number
   auth_mode?: 'authenticated' | 'development'
+  refresh_token?: string
   user: User
 }
 
@@ -51,7 +52,7 @@ export function getMe() {
 }
 
 export function refreshToken(refresh_token: string) {
-  return apiClient.post('/api/v2/auth/refresh', { refresh_token }).then(r => r.data)
+  return apiClient.post<LoginResponse>('/api/v2/auth/refresh', { refresh_token }).then(r => r.data)
 }
 
 export function getAuthSettings() {
