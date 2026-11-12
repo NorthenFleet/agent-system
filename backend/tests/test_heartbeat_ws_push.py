@@ -38,7 +38,8 @@ def _setup_db():
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     yield
-    Base.metadata.drop_all(engine)
+    # 注意：此处不能 drop_all——engine 绑定的是 conftest 共享的 auth_test.db，
+    # teardown 清表会导致字母序靠后的 DB 测试（如 test_tasks_router_v2）报 no such table
 
 
 def _ensure_admin(db):

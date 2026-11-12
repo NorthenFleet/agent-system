@@ -3,18 +3,35 @@ pytest 共享 fixture — 为所有后端集成测试提供共享的测试数据
 """
 import os
 import tempfile
+import atexit
+from pathlib import Path
 import pytest
 import httpx
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, Session
+from testing_support import validate_postgresql_test_url
+
+# Validate opt-in integration targets before importing any application modules.
+# Do not echo the URL: test launchers can inherit actual credentials.
+for _key in ("COMMAND_CENTER_POSTGRES_TEST_URL", "KNOWLEDGE_TEST_DATABASE_URL"):
+    _value = os.getenv(_key, "").strip()
+    if _value:
+        validate_postgresql_test_url(_value, _key)
+
+_test_directory = tempfile.TemporaryDirectory(prefix="agent-system-pytest-")
+atexit.register(_test_directory.cleanup)
+_test_root = Path(_test_directory.name)
+TEST_DATABASE_URL = "sqlite:///" + str(_test_root / "auth_test.db")
+_runtime_database = _test_root / "runtime_test.db"
+os.environ["DATABASE_URL"] = TEST_DATABASE_URL
+os.environ["UNIFIED_DATABASE_PATH"] = str(_runtime_database)
+os.environ["COMMAND_CENTER_DATABASE_URL"] = "sqlite:///" + str(_runtime_database)
+os.environ["WORK_RUN_DATABASE_URL"] = "sqlite:///" + str(_runtime_database)
+for _key in ("SECOND_BRAIN_ENABLED", "SECOND_BRAIN_WRITE_ENABLED", "SECOND_BRAIN_WORKER_ENABLED",
+             "SECOND_BRAIN_MAINTENANCE_ENABLED", "SECOND_BRAIN_PROJECTION_ENABLED", "MEMORY_VECTOR_ENABLED"):
+    os.environ[_key] = "false"
 
 from models.v2_models import Base
-from main import app
-
-# Test database must be set before any database import
-os.environ["DATABASE_URL"] = f"sqlite:///{tempfile.mktemp(suffix='_test.db')}"
-
-TEST_DATABASE_URL = os.environ["DATABASE_URL"]
 
 
 @pytest.fixture(scope="session")
@@ -41,6 +58,8 @@ def db_session(test_session_factory):
 
 @pytest.fixture
 def test_client(db_session):
+    # Collection of service tests must not initialize the full application.
+    from main import app
     from database import get_db
     def override_get_db():
         try:
@@ -59,10 +78,16 @@ def test_client(db_session):
 @pytest.fixture
 def admin_user(db_session):
     from models.v2_models import User
-    from services.auth_service import hash_password
+    from services.auth_service import hash_password, verify_password
 
     existing = db_session.query(User).filter(User.username == "admin").first()
     if existing:
+        # 其他测试模块可能以不同密码创建过 admin（如 test_heartbeat 用 admin123），
+        # 此 fixture 的契约是 admin/test123，密码不符时重置，保证登录链路确定
+        if not verify_password("test123", existing.password_hash):
+            existing.password_hash = hash_password("test123")
+            db_session.commit()
+            db_session.refresh(existing)
         return existing
 
     user = User(
