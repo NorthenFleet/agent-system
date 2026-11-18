@@ -75,7 +75,8 @@ def test_deploy_builds_tests_records_version_and_becomes_noop(tmp_path):
         dist_bridge.parent.mkdir(parents=True, exist_ok=True)
         dist_bridge.write_text(
             'const a = "/graph-memory/v1/retrieve-context";\n'
-            'const b = "/graph-memory/v1/upsert-projection";\n',
+            'const b = "/graph-memory/v1/upsert-projection";\n'
+            'const c = "/graph-memory/v1/projection-inventory";\n',
             encoding="utf-8",
         )
         (cwd / "dist" / "index.js").write_text(
@@ -130,7 +131,8 @@ def test_plugin_version_change_invalidates_verified_manifest(tmp_path):
         dist_bridge.parent.mkdir(parents=True, exist_ok=True)
         dist_bridge.write_text(
             'const a = "/graph-memory/v1/retrieve-context";\n'
-            'const b = "/graph-memory/v1/upsert-projection";\n',
+            'const b = "/graph-memory/v1/upsert-projection";\n'
+            'const c = "/graph-memory/v1/projection-inventory";\n',
             encoding="utf-8",
         )
         (cwd / "dist" / "index.js").write_text(

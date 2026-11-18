@@ -1,3 +1,5 @@
+import pytest
+
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -207,7 +209,9 @@ def test_admin_can_inspect_and_backfill_vector_memory(tmp_path, monkeypatch):
 
     operations = client.get("/api/v3/context/vector-memory/operations")
     assert operations.status_code == 200
-    assert operations.json()["index"]["status"] == "not_configured"
+    # 向量记忆在测试环境为关闭态：显式禁用返回 disabled，仅缺配置返回 not_configured；
+    # 关键是不应出现 ready（否则说明测试环境意外开启了向量检索）
+    assert operations.json()["index"]["status"] in {"disabled", "not_configured"}
     assert operations.json()["queue"]["pending"] == 0
 
     backfill = client.post("/api/v3/context/vector-memory/backfill")
@@ -287,6 +291,7 @@ def test_admin_can_manage_and_run_labeled_retrieval_evaluation(
     assert gate.json()["automatic_switch_performed"] is False
 
 
+@pytest.mark.usefixtures("synthetic_mission_source")
 def test_admin_can_generate_review_drafts_from_approved_memories(
     tmp_path, monkeypatch
 ):

@@ -15,10 +15,11 @@ from services.mission_artifact_reader import read_artifact
 def test_invalid_planning_never_saves_fallback(output):
     calls = []
     session_keys = []
-    mission = {'id': 'test', 'objective': '只写文档', 'status': 'planning'}
+    mission = {'id': 'test', 'objective': '只写文档', 'status': 'planning', 'plan_version': 1}
     class Service:
         def claim_planning_mission(self, worker): return mission
         def get_mission(self, key): return mission
+        def record_model_profile(self, *args, **kwargs): pass
         def mark_planning_failed(self, *args, **kwargs): calls.append('blocked')
         def save_plan(self, *args, **kwargs): pytest.fail('fallback must not be saved')
     class Executor:
