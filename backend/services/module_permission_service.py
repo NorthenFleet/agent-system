@@ -14,6 +14,7 @@ from models.v2_models import FeatureModule, User, UserFeatureModule
 
 DEFAULT_MODULES = [
     {"module_key": "dashboard", "name": "仪表盘", "route_path": "/", "icon": "Monitor", "sort_order": 10, "description": "系统概览与近期协作状态"},
+    {"module_key": "workspace", "name": "AI 工作台", "route_path": "/workspace", "icon": "Platform", "sort_order": 12, "description": "本地工作台：目录浏览、对话式任务执行与改动回滚"},
     {"module_key": "command-center", "name": "擎天柱指挥中心", "route_path": "/command-center", "icon": "Platform", "sort_order": 15, "description": "唯一任务入口；由擎天柱接收目标、拆分任务、调度智能体、汇总并汇报"},
     {"module_key": "projects", "name": "项目中枢", "route_path": "/projects", "icon": "FolderOpened", "sort_order": 20, "description": "完整项目画像与产品侧模块入口"},
     {"module_key": "development", "name": "程序开发", "route_path": "/development", "icon": "Promotion", "sort_order": 30, "description": "软件项目开发、任务拆解和执行反馈"},

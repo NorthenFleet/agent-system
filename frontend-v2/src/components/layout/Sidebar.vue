@@ -53,7 +53,7 @@ import { useAuthStore } from '@/stores/auth'
 const route = useRoute()
 const auth = useAuthStore()
 
-const overviewModuleKeys = ['dashboard', 'command-center']
+const overviewModuleKeys = ['dashboard', 'workspace', 'command-center']
 const productModuleKeys = ['projects', 'development', 'writing', 'finance', 'products']
 const productionModuleKeys = [
   'data-admin',

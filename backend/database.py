@@ -205,6 +205,7 @@ def ensure_db_initialized():
         from models import v2_models  # noqa: F401 - register V2 metadata
         from models.task_plan import Base as TaskPlanBase
         from models import writing_collaboration  # noqa: F401
+        from models import workspace_models  # noqa: F401 - register workbench metadata
 
         ensure_task_table_ownership_compatibility()
         Base.metadata.create_all(bind=engine)
@@ -239,6 +240,7 @@ def init_db():
     from models import v2_models  # noqa: F401 - register V2 metadata
     from models.task_plan import Base as TaskPlanBase
     from models import writing_collaboration  # noqa: F401
+    from models import workspace_models  # noqa: F401 - register workbench metadata
     
     # 创建所有表
     if DATABASE_URL.startswith("sqlite"):

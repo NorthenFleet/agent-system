@@ -34,6 +34,12 @@ const routes: RouteRecordRaw[] = [
         meta: { module: 'command-center' }
       },
       {
+        path: 'workspace/:workspaceId?',
+        name: 'Workspace',
+        component: () => import('@/views/workspace/WorkspaceView.vue'),
+        meta: { module: 'workspace' }
+      },
+      {
         path: 'projects',
         name: 'Projects',
         component: () => import('@/views/ProjectHub.vue'),

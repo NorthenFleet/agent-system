@@ -68,6 +68,7 @@ def _module_for_path(path: str):
     if path.startswith("/api/v2/auth") or path == "/api/v2/modules/me":
         return None
     mapping = [
+        (("/api/v1/workspace",), "workspace"),
         (("/api/v3/context/evaluations/retrieval", "/api/v3/context/vector-memory"), "memory-evaluation"),
         (("/api/v3/writing",), "writing"),
         (("/api/v2/users", "/api/v2/modules"), "user-admin"),

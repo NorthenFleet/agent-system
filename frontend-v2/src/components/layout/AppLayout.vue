@@ -1,5 +1,5 @@
 <template>
-  <div class="app-layout" :class="{ 'agent-space-layout': isAgentSpace }" :style="themeStyle" :data-view-theme="themeName">
+  <div class="app-layout" :class="{ 'agent-space-layout': isAgentSpace, 'full-bleed-layout': isFullBleed }" :style="themeStyle" :data-view-theme="themeName">
     <Sidebar v-if="!isAgentSpace" />
     <div class="main-content">
       <TopBar v-if="!isAgentSpace" />
@@ -21,6 +21,7 @@ const route = useRoute()
 const routeThemes: Record<string, { name: string; rgb: string }> = {
   '/': { name: 'dashboard', rgb: '88, 166, 255' },
   '/command-center': { name: 'command-center', rgb: '88, 166, 255' },
+  '/workspace': { name: 'workspace', rgb: '88, 166, 255' },
   '/projects': { name: 'projects', rgb: '88, 166, 255' },
   '/development': { name: 'development', rgb: '88, 166, 255' },
   '/writing': { name: 'writing', rgb: '88, 166, 255' },
@@ -43,7 +44,11 @@ const routeThemes: Record<string, { name: string; rgb: string }> = {
 }
 
 const isAgentSpace = computed(() => route.name === 'AgentSpace')
-const activeTheme = computed(() => routeThemes[route.path] || routeThemes['/'])
+const isFullBleed = computed(() => isAgentSpace.value || route.path.startsWith('/workspace'))
+const activeTheme = computed(() => {
+  if (route.path.startsWith('/workspace')) return routeThemes['/workspace']
+  return routeThemes[route.path] || routeThemes['/']
+})
 const themeName = computed(() => activeTheme.value.name)
 const themeStyle = computed(() => ({ '--view-rgb': activeTheme.value.rgb }))
 </script>
@@ -87,6 +92,11 @@ const themeStyle = computed(() => ({ '--view-rgb': activeTheme.value.rgb }))
 
 .agent-space-layout .page-content {
   padding: 0;
+}
+
+.full-bleed-layout .page-content {
+  padding: 0;
+  overflow: hidden;
 }
 
 @media (max-width: 820px) {

@@ -47,6 +47,7 @@ from routers.automation_router import router as automation_router
 from routers.templates_router import router as templates_router
 from routers.users_router import router as users_router
 from routers.v2_chat_router import router as v2_chat_router
+from routers.workspace_router import router as workspace_router
 from routers.analytics_router import router as analytics_router
 from routers.scheduler_router import router as scheduler_router
 from services.command_center_worker import (
@@ -127,6 +128,7 @@ ACTIVE_ROUTERS = (
     automation_router,
     analytics_router,
     scheduler_router,
+    workspace_router,
 )
 
 
