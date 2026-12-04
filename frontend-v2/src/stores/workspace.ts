@@ -20,6 +20,10 @@ export interface ChatStep {
   key: string
   label: string
   status: StepStatus
+  /** 工具执行结果摘要；仅工具步骤有值。用于让用户看到调用是否成功。 */
+  detail?: string
+  /** 工具是否报错。渲染时用于区分成功/失败。 */
+  isError?: boolean
 }
 
 export const useWorkspaceStore = defineStore('workspace', () => {
@@ -142,10 +146,48 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     }
     if (type === 'tool_call') {
       const name = String(event.name || 'tool')
+      const callId = typeof event.call_id === 'string' ? event.call_id : undefined
       steps.value = [
         ...steps.value,
-        { key: `tool:${seq ?? name}:${steps.value.length}`, label: `调用工具 ${name}`, status: 'done' }
+        {
+          key: `tool:${callId ?? seq ?? name}:${steps.value.length}`,
+          label: `调用工具 ${name}`,
+          status: 'running'
+        }
       ]
+      return
+    }
+    if (type === 'tool_result') {
+      // 工具结果此前被静默丢弃，用户只能看到"调用工具"却不知道成败。
+      // 这里按 call_id 找回对应步骤并补上结果；找不到时追加一条独立条目，
+      // 保证结果不会凭空消失。
+      const callId = typeof event.call_id === 'string' ? event.call_id : undefined
+      const isError = Boolean(event.is_error)
+      const output = String(event.output || '').trim()
+      const detail = output.length > 400 ? `${output.slice(0, 400)}…` : output
+      const index = callId
+        ? steps.value.findIndex(item => item.key.startsWith(`tool:${callId}:`))
+        : -1
+
+      if (index >= 0) {
+        steps.value = steps.value.map((item, i) =>
+          i === index
+            ? { ...item, status: isError ? 'failed' : 'done', detail, isError }
+            : item
+        )
+      } else {
+        const name = String(event.name || 'tool')
+        steps.value = [
+          ...steps.value,
+          {
+            key: `tool-result:${callId ?? seq ?? name}:${steps.value.length}`,
+            label: `${name} 返回`,
+            status: isError ? 'failed' : 'done',
+            detail,
+            isError
+          }
+        ]
+      }
       return
     }
     if (type === 'message') {

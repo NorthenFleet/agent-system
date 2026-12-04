@@ -4,12 +4,14 @@
       v-for="step in steps"
       :key="step.key"
       class="step-row"
-      :class="`is-${step.status}`"
+      :class="[`is-${step.status}`, { 'has-detail': !!step.detail }]"
       :data-status="step.status"
+      :data-error="step.isError ? 'true' : 'false'"
     >
       <span class="step-dot" />
       <span class="step-label">{{ step.label }}</span>
       <span class="step-status">{{ statusText(step.status) }}</span>
+      <pre v-if="step.detail" class="step-detail" :class="{ 'is-error': step.isError }">{{ step.detail }}</pre>
     </div>
   </div>
 </template>
@@ -43,10 +45,37 @@ function statusText(status: StepStatus): string {
 .step-row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   padding: 4px 0;
   font-size: 12px;
   color: var(--text-secondary, #8b949e);
+}
+
+/* 工具结果单独占一行，排在标签与状态之后 */
+.step-row.has-detail {
+  align-items: flex-start;
+}
+
+.step-detail {
+  flex-basis: 100%;
+  margin: 2px 0 4px;
+  padding: 6px 8px;
+  max-height: 140px;
+  overflow: auto;
+  border-radius: 4px;
+  background: rgba(110, 118, 129, 0.12);
+  color: var(--text-secondary, #8b949e);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.step-detail.is-error {
+  background: rgba(248, 81, 73, 0.12);
+  color: #f85149;
 }
 
 .step-dot {
