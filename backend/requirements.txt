@@ -20,3 +20,8 @@ httpx>=0.27
 langgraph>=1.2,<2
 langgraph-checkpoint-sqlite>=3.1,<4
 langgraph-checkpoint-postgres>=3.1,<4
+
+# DeepSeek Harness runtime (workspace AgentRuntime). Ships a platform-specific
+# runtime wheel (macOS arm64 needs macOS >= 14); verified on Python 3.14 / arm64.
+# Optional: the workspace runtime degrades to mock when this is absent.
+deepseek-harness-sdk==0.2.3a3

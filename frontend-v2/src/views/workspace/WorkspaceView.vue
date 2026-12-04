@@ -1,5 +1,6 @@
 <template>
   <div class="workspace-view">
+    <RuntimeBanner />
     <header class="workspace-header">
       <WorkspaceSwitcher />
       <span v-if="store.activeWorkspace" class="workspace-path">
@@ -47,6 +48,7 @@ import {
 } from '@/api/workspace'
 import { useWorkspaceStore } from '@/stores/workspace'
 import ChatStream from './components/ChatStream.vue'
+import RuntimeBanner from './components/RuntimeBanner.vue'
 import SidePanel from './components/SidePanel.vue'
 import WorkspaceSwitcher from './components/WorkspaceSwitcher.vue'
 

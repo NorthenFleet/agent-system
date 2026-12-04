@@ -17,6 +17,7 @@ from schemas.workspace_schemas import (
     SessionResponse,
 )
 from services.agent_runtime.base import TERMINAL_STATUSES, sse_channel
+from services.agent_runtime import get_workspace_runtime, runtime_status
 from services.auth_service import get_current_user
 from services.workspace_errors import WorkspaceError
 from services.workspace_session_service import (
@@ -38,6 +39,16 @@ HEARTBEAT_INTERVAL_SECONDS = 15.0
 
 def _fail(exc: WorkspaceError) -> None:
     raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+
+
+@router.get("/runtime")
+def get_runtime_status():
+    """当前 AI 运行时及其降级状态，供前端显示「降级模式」。
+
+    选择逻辑在首次调用时确定；此端点触发惰性初始化并返回结果。
+    """
+    get_workspace_runtime()
+    return runtime_status()
 
 
 @router.get("/sessions", response_model=list[SessionResponse])

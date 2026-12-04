@@ -34,7 +34,9 @@ def sse_channel(event_type: str) -> str:
     """把事件类型映射为 SSE 的 event 名称。"""
     if event_type.startswith("step"):
         return "step"
-    if event_type == "tool_call":
+    # tool_result rides the tool channel alongside tool_call so a frontend can
+    # pair a call with its outcome without guessing.
+    if event_type in ("tool_call", "tool_result"):
         return "tool"
     if event_type == "message":
         return "message"

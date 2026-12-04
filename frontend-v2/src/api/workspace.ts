@@ -35,9 +35,35 @@ export interface FileContentResponse {
   content: string
 }
 
+/** 当前 AI 运行时及其降级状态。
+ *
+ * `degraded` 为 true 时表示配置的运行时不可用、已回退到 mock。此时工作台
+ * 仍能对话，但回复是脚本化的假数据——界面必须显著提示，否则用户会把
+ * mock 输出当成真实模型结果。
+ */
+export interface RuntimeStatus {
+  /** .env 里配置的运行时：dsh | openclaw | mock */
+  configured: string
+  /** 实际生效的运行时 */
+  active: string
+  degraded: boolean
+  /** 降级原因；未降级时为空串 */
+  reason: string
+}
+
 export async function listWorkspaces(): Promise<Workspace[]> {
   const { data } = await apiClient.get<Workspace[]>(`${BASE}/workspaces`)
   return data
+}
+
+/** 读取运行时状态。失败时返回 null——状态条只是提示，不应阻塞工作台。 */
+export async function fetchRuntimeStatus(): Promise<RuntimeStatus | null> {
+  try {
+    const { data } = await apiClient.get<RuntimeStatus>(`${BASE}/runtime`)
+    return data
+  } catch {
+    return null
+  }
 }
 
 export async function createWorkspace(payload: { name: string; root_path: string }): Promise<Workspace> {

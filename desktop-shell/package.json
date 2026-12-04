@@ -1,0 +1,14 @@
+{
+  "name": "agent-system-desktop-shell",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Electron shell for the agent-system dashboard. Thin shell: no business data, no agent runtime.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "start:remote": "AGENT_SYSTEM_URL=http://192.168.31.41:3021 electron ."
+  },
+  "devDependencies": {
+    "electron": "^34.0.0"
+  }
+}

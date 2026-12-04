@@ -25,6 +25,9 @@ logger = logging.getLogger(__name__)
 
 # ── 配置 ──
 OPENCLAW_GATEWAY_URL = os.getenv("OPENCLAW_GATEWAY_URL", "http://localhost:18789")
+# Verified 2026-12-04: this gateway serves only /health; all /api/v1/* are 404.
+# Kept false so a CLI outage surfaces as an honest failure, not a fake fallback.
+OPENCLAW_GATEWAY_HTTP_AGENT = os.getenv("OPENCLAW_GATEWAY_HTTP_AGENT", "false").lower() == "true"
 ALLOW_SCHEDULED_SHELL = os.getenv("ALLOW_SCHEDULED_SHELL", "false").lower() == "true"
 SCHEDULED_SHELL_ALLOWLIST = {
     item.strip()
@@ -321,12 +324,29 @@ class OpenClawTaskExecutor:
     async def _execute_via_http_api(
         self, agent_id: str, message: str, timeout_seconds: int
     ) -> ExecutionResult:
-        """
-        通过 OpenClaw Gateway HTTP API 触发 Agent
+        """HTTP fallback for agent execution.
 
-        使用 POST /api/v1/sessions/send 或类似的端点
-        如果 Gateway 不支持直接 agent 调用，则回退到 sessions send
+        Verified 2026-12-04 against OpenClaw 2026.8.2-zh.1 on this host: the
+        gateway exposes only `/health` (200). Every `/api/v1/*` path returns
+        404, including `/api/v1/sessions/send` and `/api/v1/agents/{id}/run`.
+        The CLI is therefore the only working transport, and this method must
+        not pretend to be a viable fallback.
+
+        Set OPENCLAW_GATEWAY_HTTP_AGENT=true only after confirming a gateway
+        build that actually serves these endpoints; otherwise a CLI outage is
+        reported as an honest failure instead of a misleading HTTP error.
         """
+        if not OPENCLAW_GATEWAY_HTTP_AGENT:
+            return ExecutionResult(
+                success=False,
+                error=(
+                    "OpenClaw CLI 不可用，且 HTTP 回退已禁用："
+                    f"网关 {self.gateway_url} 当前仅暴露 /health，/api/v1/* 均为 404。"
+                    "请修复 CLI 解析（见 services/openclaw_cli.py），"
+                    "或确认网关版本支持 agent HTTP 端点后设置 OPENCLAW_GATEWAY_HTTP_AGENT=true。"
+                ),
+            )
+
         logger.info(
             f"HTTP API 执行: agent={agent_id}, message={message[:100]}..."
         )

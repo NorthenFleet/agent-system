@@ -3,7 +3,7 @@
     <div ref="scrollEl" class="chat-scroll">
       <div v-if="!store.messages.length && !store.steps.length" class="chat-empty">
         <p>{{ store.activeSessionId ? '继续描述目标，或从左侧选择历史会话。' : '描述一个目标，AI 会拆解步骤并执行。' }}</p>
-        <p class="chat-hint">P1 当前为模拟运行时，步骤流用于演示。</p>
+        <p class="chat-hint">AI 会拆解步骤并调用工具，过程实时显示在下方。</p>
       </div>
 
       <div
