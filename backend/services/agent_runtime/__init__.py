@@ -130,6 +130,16 @@ def get_workspace_runtime() -> AgentRuntime:
             status.update(active="mock", degraded=True, reason=f"{configured} 构造失败: {exc}")
             configured = "mock"
 
+        if configured == "dsh":
+            # bash 的执行策略必须可见：danger-full-access 意味着没有 OS 级隔离，
+            # 只有宿主侧命令闸门（黑名单减速带）在起作用。
+            try:
+                from services.agent_runtime.dsh_adapter import describe_bash_policy
+
+                status["bash"] = describe_bash_policy()
+            except Exception as exc:  # pragma: no cover - 状态展示失败不应影响运行
+                logger.warning("读取 DSH bash 策略失败: %s", exc)
+
         _runtime_name = configured
         _runtime_status = status
         return _runtime

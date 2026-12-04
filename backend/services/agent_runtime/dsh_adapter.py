@@ -24,14 +24,33 @@ Two SDK gaps this adapter has to cover itself:
    This is coarse: cancelling one run kills the shared runtime process, so the
    adapter relaunches on the next `run()`. Runs are never shared concurrently
    for that reason (see `_lock`).
-2. `sdk-minimal` exposes only a `bash` tool whose PTY backend fails on macOS
-   (BSD `script` lacks the GNU `-c` flag). The `sdk` profile provides `read`
-   and file tools that do not depend on PTY, so it is the default here.
+2. No pre-execution hook for the `bash` tool. `approval/request` only fires for
+   sandbox escalation, and `danger-full-access` never escalates, so it is not a
+   usable gate. The host-side gate is a PATH shim; see `dsh_command_guard`.
+
+Why the permission mode has to be resolved here (verified 2026-12-05 on
+macOS 26.5.2 / arm64, DSH 0.2.3a3):
+
+* The `sdk` profile's `bash` tool does **not** allocate a PTY (`isatty` is false
+  for stdin and stdout), so the earlier `sdk-minimal` failure — BSD `script`
+  lacking GNU `-c` — does not apply to this profile. Pipes, redirects, network,
+  git, background promotion and non-zero exit codes all work.
+* The real blocker is the sandbox backend. In the default `workspace-write`
+  mode DSH refuses to run anything when no OS sandbox is usable:
+  "sandbox mode "workspace-write" is requested but no sandbox backend is usable
+  on this host; refusing to run the command unconfined". On a host whose
+  driving process already sits inside a seatbelt sandbox, nested
+  `sandbox_apply` is denied (`sandbox-exec: sandbox_apply: Operation not
+  permitted`), so the probe fails and the adapter falls back to
+  `danger-full-access`.
+* `danger-full-access` also sets the approval policy to `never`, which is what
+  makes bash usable without an approval channel.
 
 Tool policy note: DSH's own tools are NOT a substitute for the host's
 `command_guard` / `workspace_file_service` path gate. The shell tool does not
 confine itself to the workspace directory, so confinement must stay on the
-host side.
+host side — `dsh_command_guard` is the only pre-execution lever the host has,
+and it is a denylist speed bump, not a security boundary.
 """
 
 from __future__ import annotations
@@ -39,7 +58,9 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import shutil
+import subprocess
 import sys
 import threading
 import uuid
@@ -47,6 +68,7 @@ from pathlib import Path
 from typing import Any
 
 from services.agent_runtime.base import EventCallback
+from services.agent_runtime.dsh_command_guard import describe_guard, prepare_guard
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +86,94 @@ DEFAULT_REASONING_EFFORT = os.getenv("WORKSPACE_DSH_REASONING_EFFORT", "low").st
 DEFAULT_MAX_TOKENS = int(os.getenv("WORKSPACE_DSH_MAX_TOKENS", "8192") or 8192)
 DEFAULT_INIT_TIMEOUT = float(os.getenv("WORKSPACE_DSH_INIT_TIMEOUT", "90") or 90)
 
+# ── bash 权限模式 ──
+# auto：有可用 OS 沙箱就用 workspace-write，否则退回 danger-full-access。
+# 显式取值：read-only / workspace-write / danger-full-access。
+PERMISSION_MODES = ("read-only", "workspace-write", "danger-full-access")
+DEFAULT_PERMISSION_MODE = (os.getenv("WORKSPACE_DSH_PERMISSION_MODE", "auto") or "auto").strip().lower()
+
+_probe_lock = threading.Lock()
+_probe_cache: tuple[bool, str] | None = None
+
+
+def _probe_sandbox_backend() -> tuple[bool, str]:
+    """探测 DSH 可用的 OS 级沙箱后端。
+
+    必须真的跑一次：只判断可执行文件存在会误判——本机上 `/usr/bin/sandbox-exec`
+    存在，但进程已处于 seatbelt 沙箱内，嵌套 `sandbox_apply` 直接被拒。
+    """
+    if sys.platform == "darwin":
+        runner = shutil.which("sandbox-exec") or "/usr/bin/sandbox-exec"
+        argv = [runner, "-p", "(version 1)(allow default)", "/usr/bin/true"]
+    elif sys.platform.startswith("linux"):
+        runner = shutil.which("bwrap")
+        if not runner:
+            return False, "bubblewrap 未安装"
+        argv = [runner, "--ro-bind", "/", "/", "--", "/bin/true"]
+    else:
+        return False, f"未在 {sys.platform} 上实现沙箱后端探测"
+
+    try:
+        proc = subprocess.run(argv, capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return False, f"{runner} 无法执行: {exc}"
+    if proc.returncode == 0:
+        return True, "ok"
+    detail = (proc.stderr or proc.stdout or "").strip().splitlines()
+    return False, f"{runner} 退出码 {proc.returncode}: {detail[0] if detail else 'no output'}"
+
+
+def probe_sandbox_backend() -> tuple[bool, str]:
+    """带缓存的探测结果；沙箱可用性不会在进程生命周期内变化。"""
+    global _probe_cache
+    with _probe_lock:
+        if _probe_cache is None:
+            _probe_cache = _probe_sandbox_backend()
+        return _probe_cache
+
+
+def resolve_permission_mode() -> tuple[str, str]:
+    """返回 ``(mode, reason)``。
+
+    ``auto`` 会在沙箱后端不可用时退回 ``danger-full-access``：DSH 在
+    ``workspace-write`` 下找不到可用沙箱会**拒绝执行任何命令**，此时 bash 等于
+    完全不可用，与"把 bash 开起来"的目标相反。
+    """
+    configured = DEFAULT_PERMISSION_MODE
+    if configured in PERMISSION_MODES:
+        return configured, f"由 WORKSPACE_DSH_PERMISSION_MODE={configured} 显式指定"
+
+    prefix = ""
+    if configured != "auto":
+        prefix = f"WORKSPACE_DSH_PERMISSION_MODE={configured} 无效，按 auto 处理；"
+
+    ok, detail = probe_sandbox_backend()
+    if ok:
+        return "workspace-write", f"{prefix}沙箱后端可用，使用 workspace-write"
+    return "danger-full-access", f"{prefix}沙箱后端不可用（{detail}），bash 以无系统沙箱方式执行"
+
+
+def reset_permission_mode_cache() -> None:
+    """测试用：清空沙箱探测缓存。"""
+    global _probe_cache
+    with _probe_lock:
+        _probe_cache = None
+
+
+def describe_bash_policy() -> dict:
+    """供 ``/api/v1/workspace/runtime`` 暴露的 bash 执行策略。"""
+    mode, reason = resolve_permission_mode()
+    usable, detail = probe_sandbox_backend()
+    return {
+        "permission_mode": mode,
+        "permission_reason": reason,
+        "sandbox_backend_usable": usable,
+        "sandbox_backend_detail": detail,
+        "os_sandbox": mode != "danger-full-access" and usable,
+        "guard": describe_guard(DEFAULT_DSH_HOME or None),
+    }
+
+
 # turn/end reason.kind -> AgentRuntime terminal status
 _FINISH_STATUS = {
     "completed": "succeeded",
@@ -75,6 +185,16 @@ _FINISH_STATUS = {
 
 # Session ids are reused so a conversation can be resumed; keep them filesystem safe.
 _SESSION_PREFIX = "wb-"
+
+# DSH 把非零退出码写进结果文本（`[exit code: 3]`），但 message.isError 仍为 false。
+# 不修正的话，被闸门拦下的命令、失败的构建在前端都显示成"成功"。
+# 只认结尾的裸退出码标记：job_output 结尾是 `[status: ..., exit code: N]`，不匹配。
+_EXIT_CODE_RE = re.compile(r"\[exit code:\s*(-?\d+)\]\s*$")
+
+
+def _has_nonzero_exit(text: str) -> bool:
+    match = _EXIT_CODE_RE.search(text or "")
+    return bool(match) and match.group(1) != "0"
 
 
 def _text_from_content(content: Any) -> str:
@@ -251,6 +371,21 @@ class DshAgentRuntime:
         }
         if DEFAULT_REASONING_EFFORT:
             kwargs["reasoning_effort"] = DEFAULT_REASONING_EFFORT
+
+        # bash 是否可用取决于权限模式：workspace-write 在没有可用 OS 沙箱时
+        # 会拒绝执行任何命令，因此这里显式注入解析结果。
+        mode, reason = resolve_permission_mode()
+        env: dict[str, str] = {"DSH_PERMISSION_MODE": mode}
+        logger.info("dsh bash 权限模式=%s（%s）", mode, reason)
+
+        # 宿主侧命令闸门：把 shim 目录前置到 PATH，DSH 解析 bash 时即被拦截。
+        guard = prepare_guard(dsh_home)
+        if guard is not None:
+            env.update(guard.env())
+            env["PATH"] = f"{guard.shim_dir}{os.pathsep}{os.environ.get('PATH', '')}"
+            logger.info("dsh 命令闸门=%s，审计日志=%s", guard.mode, guard.audit_log)
+
+        kwargs["env"] = env
         return DeepSeekHarness(**kwargs)
 
     def _execute(self, handle: DshRunHandle, goal: str, workspace: Path, on_event: EventCallback) -> None:
@@ -275,12 +410,13 @@ class DshAgentRuntime:
                 handle._harness = harness
                 session_id = f"{_SESSION_PREFIX}{handle.run_id[:16]}"
                 steps_open: set[tuple[Any, Any]] = set()
+                call_names: dict[str, str] = {}
 
                 def on_notification(notification: Any) -> None:
                     if handle.cancelled:
                         return
                     try:
-                        self._translate(notification, steps_open, on_event)
+                        self._translate(notification, steps_open, on_event, call_names)
                     except Exception:  # pragma: no cover - never break the run
                         logger.exception("failed to translate dsh notification")
 
@@ -326,8 +462,17 @@ class DshAgentRuntime:
                 self._handles.pop(handle.run_id, None)
 
     @staticmethod
-    def _translate(notification: Any, steps_open: set[tuple[Any, Any]], on_event: EventCallback) -> None:
-        """Map one DSH notification onto AgentRuntime events."""
+    def _translate(
+        notification: Any,
+        steps_open: set[tuple[Any, Any]],
+        on_event: EventCallback,
+        call_names: dict[str, str] | None = None,
+    ) -> None:
+        """Map one DSH notification onto AgentRuntime events.
+
+        `call_names` backfills the tool name on results: DSH's `tool/result`
+        payload carries no `name`, so without it the UI can only show the id.
+        """
         method = getattr(notification, "method", "")
         payload = getattr(notification, "payload", None) or {}
 
@@ -358,12 +503,16 @@ class DshAgentRuntime:
             return
 
         if event_type == "tool/call":
+            call_id = data.get("callId")
+            name = data.get("name")
+            if call_names is not None and call_id and name:
+                call_names[str(call_id)] = str(name)
             on_event(
                 {
                     "type": "tool_call",
-                    "name": data.get("name"),
+                    "name": name,
                     "args": _parse_arguments(data.get("arguments")),
-                    "call_id": data.get("callId"),
+                    "call_id": call_id,
                     "turn": turn,
                     "step": step,
                 }
@@ -373,13 +522,16 @@ class DshAgentRuntime:
         if event_type == "tool/result":
             message = data.get("message") or {}
             content = message.get("content")
+            call_id = data.get("callId") or message.get("toolCallId")
+            name = data.get("name") or (call_names or {}).get(str(call_id))
+            output = _text_from_content(content)
             on_event(
                 {
                     "type": "tool_result",
-                    "name": data.get("name"),
-                    "call_id": data.get("callId") or message.get("toolCallId"),
-                    "output": _text_from_content(content)[:4000],
-                    "is_error": bool(message.get("isError")),
+                    "name": name,
+                    "call_id": call_id,
+                    "output": output[:4000],
+                    "is_error": bool(message.get("isError")) or _has_nonzero_exit(output),
                     "turn": turn,
                     "step": step,
                 }

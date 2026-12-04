@@ -15,6 +15,7 @@ wire shape 变化时第一时间暴露映射被破坏。
 """
 from __future__ import annotations
 
+import os
 import threading
 import time
 from pathlib import Path
@@ -792,3 +793,259 @@ def test_handle_satisfies_run_handle_protocol():
     from services.agent_runtime.base import RunHandle
 
     assert isinstance(DshRunHandle("rid", None), RunHandle)
+
+
+# ── bash 权限模式 ──
+# 决定 bash 能不能跑：workspace-write 在没有可用 OS 沙箱时会拒绝执行任何命令，
+# 所以这里的不变量是"探测失败必须退回 danger-full-access，而不是让 bash 静默失效"。
+
+
+@pytest.fixture(autouse=True)
+def _reset_permission_mode_cache():
+    mod.reset_permission_mode_cache()
+    yield
+    mod.reset_permission_mode_cache()
+
+
+@pytest.mark.parametrize("mode", ["read-only", "workspace-write", "danger-full-access"])
+def test_explicit_permission_mode_is_respected(monkeypatch, mode):
+    monkeypatch.setattr(mod, "DEFAULT_PERMISSION_MODE", mode)
+    # 显式配置时不应触发探测（探测会真的去跑 sandbox-exec）
+    monkeypatch.setattr(mod, "_probe_sandbox_backend", lambda: pytest.fail("不应探测"))
+    resolved, reason = mod.resolve_permission_mode()
+    assert resolved == mode
+    assert mode in reason
+
+
+def test_auto_uses_workspace_write_when_sandbox_usable(monkeypatch):
+    monkeypatch.setattr(mod, "DEFAULT_PERMISSION_MODE", "auto")
+    monkeypatch.setattr(mod, "_probe_sandbox_backend", lambda: (True, "ok"))
+    resolved, reason = mod.resolve_permission_mode()
+    assert resolved == "workspace-write"
+    assert "workspace-write" in reason
+
+
+def test_auto_falls_back_to_danger_full_access_when_sandbox_unusable(monkeypatch):
+    monkeypatch.setattr(mod, "DEFAULT_PERMISSION_MODE", "auto")
+    monkeypatch.setattr(
+        mod,
+        "_probe_sandbox_backend",
+        lambda: (False, "sandbox-exec 退出码 71: sandbox_apply: Operation not permitted"),
+    )
+    resolved, reason = mod.resolve_permission_mode()
+    assert resolved == "danger-full-access"
+    # 原因必须带探测细节，否则线上无从判断为什么没有隔离
+    assert "sandbox_apply" in reason
+
+
+def test_invalid_permission_mode_falls_back_to_auto(monkeypatch):
+    monkeypatch.setattr(mod, "DEFAULT_PERMISSION_MODE", "yolo")
+    monkeypatch.setattr(mod, "_probe_sandbox_backend", lambda: (True, "ok"))
+    resolved, reason = mod.resolve_permission_mode()
+    assert resolved == "workspace-write"
+    assert "yolo" in reason
+
+
+def test_probe_result_is_cached(monkeypatch):
+    calls = []
+
+    def counting_probe():
+        calls.append(1)
+        return False, "nope"
+
+    monkeypatch.setattr(mod, "DEFAULT_PERMISSION_MODE", "auto")
+    monkeypatch.setattr(mod, "_probe_sandbox_backend", counting_probe)
+    mod.resolve_permission_mode()
+    mod.resolve_permission_mode()
+    mod.describe_bash_policy()
+    assert len(calls) == 1
+
+
+def test_real_probe_returns_bool_and_detail():
+    """真探测只校验形状：不同宿主上可用性不同，不能断言取值。"""
+    ok, detail = mod._probe_sandbox_backend()
+    assert isinstance(ok, bool)
+    assert isinstance(detail, str) and detail
+
+
+def test_describe_bash_policy_shape(monkeypatch, tmp_path):
+    monkeypatch.setattr(mod, "DEFAULT_PERMISSION_MODE", "auto")
+    monkeypatch.setattr(mod, "DEFAULT_DSH_HOME", str(tmp_path))
+    monkeypatch.setattr(mod, "_probe_sandbox_backend", lambda: (False, "unusable"))
+    payload = mod.describe_bash_policy()
+    assert payload["permission_mode"] == "danger-full-access"
+    assert payload["sandbox_backend_usable"] is False
+    # 没有 OS 沙箱时必须如实报告，不能让调用方以为有隔离
+    assert payload["os_sandbox"] is False
+    assert payload["guard"]["mode"] in ("off", "audit", "enforce")
+
+
+# ── harness 环境注入 ──
+
+
+class _CapturingHarness:
+    def __init__(self, **kwargs):
+        self.kwargs = kwargs
+
+
+def _install_fake_sdk(monkeypatch):
+    import sys
+    import types
+
+    module = types.ModuleType("deepseek_harness")
+    module.DeepSeekHarness = _CapturingHarness
+    monkeypatch.setitem(sys.modules, "deepseek_harness", module)
+
+
+def test_build_harness_injects_permission_mode_and_guard(monkeypatch, tmp_path):
+    _install_fake_sdk(monkeypatch)
+    monkeypatch.setattr(mod, "DEFAULT_DSH_HOME", str(tmp_path / "home"))
+    monkeypatch.setattr(mod, "DEFAULT_PERMISSION_MODE", "danger-full-access")
+
+    harness = DshAgentRuntime()._build_harness(tmp_path / "ws")
+
+    env = harness.kwargs["env"]
+    assert env["DSH_PERMISSION_MODE"] == "danger-full-access"
+    # 闸门目录必须排在 PATH 最前，否则 DSH 解析到的仍是系统 bash
+    assert env["PATH"].split(os.pathsep)[0] == str(tmp_path / "home" / "guard")
+    assert env["WORKSPACE_DSH_GUARD_MODE"] in ("audit", "enforce")
+    assert env["WORKSPACE_DSH_GUARD_DENY_FILE"].endswith("deny.patterns")
+    assert (tmp_path / "home" / "guard" / "bash").is_file()
+
+
+def test_build_harness_without_guard_leaves_path_untouched(monkeypatch, tmp_path):
+    _install_fake_sdk(monkeypatch)
+    monkeypatch.setattr(mod, "DEFAULT_DSH_HOME", str(tmp_path / "home"))
+    monkeypatch.setattr(mod, "DEFAULT_PERMISSION_MODE", "danger-full-access")
+    monkeypatch.setattr(mod, "prepare_guard", lambda home: None)
+
+    harness = DshAgentRuntime()._build_harness(tmp_path / "ws")
+
+    env = harness.kwargs["env"]
+    assert env["DSH_PERMISSION_MODE"] == "danger-full-access"
+    assert "PATH" not in env
+    assert "WORKSPACE_DSH_GUARD_MODE" not in env
+
+
+def test_build_harness_passes_reasoning_effort(monkeypatch, tmp_path):
+    """本地 vLLM 只接受 low；漏传会退回 SDK 默认 high 并被端点拒绝。"""
+    _install_fake_sdk(monkeypatch)
+    monkeypatch.setattr(mod, "DEFAULT_DSH_HOME", str(tmp_path / "home"))
+    monkeypatch.setattr(mod, "DEFAULT_REASONING_EFFORT", "low")
+    harness = DshAgentRuntime()._build_harness(tmp_path / "ws")
+    assert harness.kwargs["reasoning_effort"] == "low"
+
+
+def test_tool_result_name_is_backfilled_from_call_id(runtime, monkeypatch):
+    """DSH 的 tool/result 不带 name；不按 call_id 回填，UI 只能显示一串 id。"""
+    harness = FakeHarness(
+        events=[
+            note("step/start", {"turn": 1, "step": 1}),
+            note("tool/call", {"turn": 1, "step": 1, "name": "bash", "callId": "c1", "arguments": "{}"}),
+            note(
+                "tool/result",
+                {
+                    "turn": 1,
+                    "step": 1,
+                    "callId": "c1",
+                    "message": {"content": [{"type": "text", "text": "ok"}], "isError": False},
+                },
+            ),
+            note("step/end", {"turn": 1, "step": 1}),
+        ]
+    )
+    monkeypatch.setattr(runtime, "_build_harness", lambda ws: harness)
+
+    events, _ = _run_to_completion(runtime, harness)
+    result = next(e for e in events if e["type"] == "tool_result")
+    assert result["name"] == "bash"
+    assert result["call_id"] == "c1"
+
+
+def test_tool_result_keeps_explicit_name(runtime, monkeypatch):
+    """payload 自带 name 时以 payload 为准，不被回填覆盖。"""
+    harness = FakeHarness(
+        events=[
+            note("tool/call", {"turn": 1, "step": 1, "name": "bash", "callId": "c1", "arguments": "{}"}),
+            note(
+                "tool/result",
+                {
+                    "turn": 1,
+                    "step": 1,
+                    "callId": "c1",
+                    "name": "read",
+                    "message": {"content": [{"type": "text", "text": "ok"}]},
+                },
+            ),
+        ]
+    )
+    monkeypatch.setattr(runtime, "_build_harness", lambda ws: harness)
+
+    events, _ = _run_to_completion(runtime, harness)
+    result = next(e for e in events if e["type"] == "tool_result")
+    assert result["name"] == "read"
+
+
+# ── 非零退出码 ──
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("[exit code: 3]", True),
+        ("boom\n[stderr]\nfailed\n[exit code: 126]", True),
+        ("ok\n[exit code: 0]", False),
+        ("[status: completed, exit code: 1]", False),
+        ("日志里提到 [exit code: 9] 但后面还有内容", False),
+        ("", False),
+    ],
+)
+def test_nonzero_exit_detection(text, expected):
+    assert mod._has_nonzero_exit(text) is expected
+
+
+def test_nonzero_exit_marks_tool_result_as_error(runtime, monkeypatch):
+    """DSH 对非零退出码不给 isError；不修正，被拦下的命令在前端显示成成功。"""
+    harness = FakeHarness(
+        events=[
+            note("tool/call", {"turn": 1, "step": 1, "name": "bash", "callId": "c1", "arguments": "{}"}),
+            note(
+                "tool/result",
+                {
+                    "turn": 1,
+                    "step": 1,
+                    "callId": "c1",
+                    "message": {
+                        "content": [{"type": "text", "text": "[stderr]\nblocked\n[exit code: 126]"}],
+                        "isError": False,
+                    },
+                },
+            ),
+        ]
+    )
+    monkeypatch.setattr(runtime, "_build_harness", lambda ws: harness)
+
+    events, _ = _run_to_completion(runtime, harness)
+    result = next(e for e in events if e["type"] == "tool_result")
+    assert result["is_error"] is True
+
+
+def test_zero_exit_keeps_tool_result_successful(runtime, monkeypatch):
+    harness = FakeHarness(
+        events=[
+            note(
+                "tool/result",
+                {
+                    "turn": 1,
+                    "step": 1,
+                    "callId": "c1",
+                    "message": {"content": [{"type": "text", "text": "hello\n[exit code: 0]"}]},
+                },
+            ),
+        ]
+    )
+    monkeypatch.setattr(runtime, "_build_harness", lambda ws: harness)
+
+    events, _ = _run_to_completion(runtime, harness)
+    result = next(e for e in events if e["type"] == "tool_result")
+    assert result["is_error"] is False
