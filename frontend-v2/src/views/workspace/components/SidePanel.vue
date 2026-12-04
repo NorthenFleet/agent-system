@@ -11,7 +11,8 @@
         />
       </el-tab-pane>
       <el-tab-pane label="历史" name="history">
-        <div class="side-empty">会话历史将在后续阶段开放</div>
+        <div v-if="!workspaceId" class="side-empty">先添加一个工作区</div>
+        <HistoryPanel v-else :workspace-id="workspaceId" @select="onSelectSession" />
       </el-tab-pane>
     </el-tabs>
   </section>
@@ -19,8 +20,9 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import type { FileTreeEntry } from '@/api/workspace'
+import type { FileTreeEntry, WorkspaceSession } from '@/api/workspace'
 import FileTree from './FileTree.vue'
+import HistoryPanel from './HistoryPanel.vue'
 
 defineProps<{
   workspaceId: number
@@ -29,12 +31,17 @@ defineProps<{
 
 const emit = defineEmits<{
   (event: 'select', entry: FileTreeEntry): void
+  (event: 'select-session', session: WorkspaceSession): void
 }>()
 
 const activeTab = ref('files')
 
 function onSelect(entry: FileTreeEntry) {
   emit('select', entry)
+}
+
+function onSelectSession(session: WorkspaceSession) {
+  emit('select-session', session)
 }
 </script>
 

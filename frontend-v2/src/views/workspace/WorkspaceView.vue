@@ -13,23 +13,25 @@
         :workspace-id="activeId"
         :selected-path="selectedPath"
         @select="openFile"
+        @select-session="selectSession"
       />
 
-      <main class="workspace-main">
+      <div class="workspace-center">
+        <ChatStream :key="activeId" :workspace-id="activeId" />
+      </div>
+
+      <aside v-if="previewVisible" class="workspace-preview">
+        <div class="preview-header">
+          <span class="file-path">{{ previewPath }}</span>
+          <span v-if="fileContent" class="file-meta">
+            {{ formatSize(fileContent.size) }} · {{ fileContent.encoding }}
+          </span>
+          <el-button text size="small" @click="closePreview">关闭</el-button>
+        </div>
         <div v-if="fileLoading" class="main-placeholder">读取中…</div>
         <div v-else-if="fileError" class="main-placeholder is-error">{{ fileError }}</div>
-        <template v-else-if="fileContent">
-          <div class="file-header">
-            <span class="file-path">{{ fileContent.path }}</span>
-            <span class="file-meta">{{ formatSize(fileContent.size) }} · {{ fileContent.encoding }}</span>
-          </div>
-          <pre class="file-content">{{ fileContent.content }}</pre>
-        </template>
-        <div v-else class="main-placeholder">
-          <p v-if="!store.workspaces.length">还没有工作区，点击左上角「添加目录」开始。</p>
-          <p v-else>从左侧文件树选择一个文件查看内容。</p>
-        </div>
-      </main>
+        <pre v-else-if="fileContent" class="file-content">{{ fileContent.content }}</pre>
+      </aside>
     </div>
   </div>
 </template>
@@ -37,8 +39,14 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { readFile, type FileContentResponse, type FileTreeEntry } from '@/api/workspace'
+import {
+  readFile,
+  type FileContentResponse,
+  type FileTreeEntry,
+  type WorkspaceSession
+} from '@/api/workspace'
 import { useWorkspaceStore } from '@/stores/workspace'
+import ChatStream from './components/ChatStream.vue'
 import SidePanel from './components/SidePanel.vue'
 import WorkspaceSwitcher from './components/WorkspaceSwitcher.vue'
 
@@ -53,6 +61,8 @@ const fileLoading = ref(false)
 
 const activeId = computed(() => store.activeId ?? 0)
 const selectedPath = computed(() => fileEntry.value?.path ?? '')
+const previewVisible = computed(() => fileEntry.value !== null || fileLoading.value || !!fileError.value)
+const previewPath = computed(() => fileContent.value?.path || fileEntry.value?.path || '')
 
 function parseWorkspaceId(value: unknown): number | null {
   const raw = Array.isArray(value) ? value[0] : value
@@ -79,6 +89,17 @@ async function openFile(entry: FileTreeEntry) {
   } finally {
     fileLoading.value = false
   }
+}
+
+function closePreview() {
+  fileEntry.value = null
+  fileContent.value = null
+  fileError.value = ''
+  fileLoading.value = false
+}
+
+async function selectSession(session: WorkspaceSession) {
+  await store.selectSession(session.id)
 }
 
 onMounted(async () => {
@@ -153,26 +174,39 @@ watch(
   flex-shrink: 0;
 }
 
-.workspace-main {
+.workspace-center {
   flex: 1;
   min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
 }
 
-.file-header {
+.workspace-preview {
+  width: 480px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--line-color, #30363d);
+  background: var(--app-bg, #0d1117);
+}
+
+.preview-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 8px 16px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--line-color, #30363d);
   font-size: 12px;
   color: var(--text-secondary, #8b949e);
 }
 
 .file-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   color: var(--text-primary, #c9d1d9);
 }
@@ -201,5 +235,21 @@ watch(
 
 .main-placeholder.is-error {
   color: #f56c6c;
+}
+
+@media (max-width: 1180px) {
+  .workspace-preview {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 5;
+    width: min(480px, 90vw);
+    box-shadow: -8px 0 24px rgba(0, 0, 0, 0.35);
+  }
+
+  .workspace-body {
+    position: relative;
+  }
 }
 </style>

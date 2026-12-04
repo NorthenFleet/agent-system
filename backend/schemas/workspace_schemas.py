@@ -40,3 +40,44 @@ class FileContentResponse(BaseModel):
     mtime: str | None = None
     encoding: str
     content: str
+
+
+# ─── 会话与执行（P1） ───
+
+class SessionCreateRequest(BaseModel):
+    workspace_id: int = Field(..., description="所属工作区")
+    title: str | None = Field(None, description="会话标题，缺省为新会话")
+
+
+class SessionResponse(BaseModel):
+    id: str
+    workspace_id: int
+    title: str
+    status: str
+    created_at: str | None = None
+    updated_at: str | None = None
+
+
+class MessageResponse(BaseModel):
+    id: int
+    session_id: str
+    run_id: str | None = None
+    role: str
+    content: str
+    created_at: str | None = None
+
+
+class RunCreateRequest(BaseModel):
+    goal: str = Field(..., min_length=1, description="自然语言目标")
+
+
+class RunResponse(BaseModel):
+    id: str
+    session_id: str
+    goal: str
+    status: str
+    snapshot_ref: str | None = None
+    started_at: str | None = None
+    finished_at: str | None = None
+    error: str | None = None
+

@@ -62,3 +62,122 @@ export async function readFile(workspaceId: number, path: string): Promise<FileC
   })
   return data
 }
+
+// ─── 会话与执行（P1） ───
+
+export interface WorkspaceSession {
+  id: string
+  workspace_id: number
+  title: string
+  status: string
+  created_at: string | null
+  updated_at: string | null
+}
+
+export interface ChatMessage {
+  id?: number
+  session_id?: string
+  run_id?: string | null
+  role: 'user' | 'assistant' | 'system'
+  content: string
+  created_at?: string | null
+}
+
+export interface TaskRun {
+  id: string
+  session_id: string
+  goal: string
+  status: string
+  snapshot_ref?: string | null
+  started_at?: string | null
+  finished_at?: string | null
+  error?: string | null
+}
+
+export interface RunEvent {
+  type: string
+  seq?: number
+  [key: string]: unknown
+}
+
+export async function listSessions(workspaceId: number): Promise<WorkspaceSession[]> {
+  const { data } = await apiClient.get<WorkspaceSession[]>(`${BASE}/sessions`, {
+    params: { workspace_id: workspaceId }
+  })
+  return data
+}
+
+export async function createSession(workspaceId: number, title?: string): Promise<WorkspaceSession> {
+  const { data } = await apiClient.post<WorkspaceSession>(`${BASE}/sessions`, {
+    workspace_id: workspaceId,
+    title
+  })
+  return data
+}
+
+export async function listMessages(sessionId: string): Promise<ChatMessage[]> {
+  const { data } = await apiClient.get<ChatMessage[]>(`${BASE}/sessions/${sessionId}/messages`)
+  return data
+}
+
+export async function createRun(sessionId: string, goal: string): Promise<TaskRun> {
+  const { data } = await apiClient.post<TaskRun>(`${BASE}/sessions/${sessionId}/runs`, { goal })
+  return data
+}
+
+export async function cancelRun(runId: string): Promise<TaskRun> {
+  const { data } = await apiClient.post<TaskRun>(`${BASE}/runs/${runId}/cancel`)
+  return data
+}
+
+/** 解析一个 SSE 事件块中的 data 行；心跳（{}）返回 null。 */
+export function parseSseBlock(block: string): RunEvent | null {
+  const payload = block
+    .split('\n')
+    .filter(line => line.startsWith('data:'))
+    .map(line => line.slice(5).trimStart())
+    .join('\n')
+  if (!payload || payload === '{}') return null
+  try {
+    return JSON.parse(payload) as RunEvent
+  } catch {
+    return null
+  }
+}
+
+/**
+ * 通过 fetch 流读取 SSE 步骤流（EventSource 无法携带 Authorization 头）。
+ * 服务端每 15s 发送一次 ping 心跳，这里会忽略非事件数据。
+ */
+export async function streamRunEvents(
+  runId: string,
+  afterSeq: number,
+  onEvent: (event: RunEvent) => void,
+  signal?: AbortSignal
+): Promise<void> {
+  const token = localStorage.getItem('jwt_token')
+  const response = await fetch(`${BASE}/runs/${runId}/events?after_seq=${afterSeq}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    signal
+  })
+  if (!response.ok || !response.body) {
+    throw new Error(`步骤流连接失败（${response.status}）`)
+  }
+
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+    buffer += decoder.decode(value, { stream: true })
+    let boundary = buffer.indexOf('\n\n')
+    while (boundary >= 0) {
+      const event = parseSseBlock(buffer.slice(0, boundary))
+      buffer = buffer.slice(boundary + 2)
+      if (event) onEvent(event)
+      boundary = buffer.indexOf('\n\n')
+    }
+  }
+}
