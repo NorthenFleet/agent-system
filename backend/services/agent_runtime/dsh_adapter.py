@@ -164,13 +164,14 @@ def describe_bash_policy() -> dict:
     """供 ``/api/v1/workspace/runtime`` 暴露的 bash 执行策略。"""
     mode, reason = resolve_permission_mode()
     usable, detail = probe_sandbox_backend()
+    os_sandbox = mode != "danger-full-access" and usable
     return {
         "permission_mode": mode,
         "permission_reason": reason,
         "sandbox_backend_usable": usable,
         "sandbox_backend_detail": detail,
-        "os_sandbox": mode != "danger-full-access" and usable,
-        "guard": describe_guard(DEFAULT_DSH_HOME or None),
+        "os_sandbox": os_sandbox,
+        "guard": describe_guard(DEFAULT_DSH_HOME or None, os_sandbox=os_sandbox),
     }
 
 
@@ -379,7 +380,9 @@ class DshAgentRuntime:
         logger.info("dsh bash 权限模式=%s（%s）", mode, reason)
 
         # 宿主侧命令闸门：把 shim 目录前置到 PATH，DSH 解析 bash 时即被拦截。
-        guard = prepare_guard(dsh_home)
+        # 开启 OS 沙箱时审计日志必须放到沙箱可写的位置，否则每次调用都会失败。
+        os_sandbox = mode != "danger-full-access"
+        guard = prepare_guard(dsh_home, os_sandbox=os_sandbox)
         if guard is not None:
             env.update(guard.env())
             env["PATH"] = f"{guard.shim_dir}{os.pathsep}{os.environ.get('PATH', '')}"

@@ -287,3 +287,54 @@ def test_describe_guard_reports_mode_and_log(home, monkeypatch):
 def test_describe_guard_normalises_unknown_mode(monkeypatch):
     monkeypatch.setattr(guard_mod, "DEFAULT_GUARD_MODE", "weird")
     assert describe_guard(None)["mode"] == "audit"
+
+
+# ── OS 沙箱下的审计日志位置 ──
+# 实测 2026-12-05：workspace-write 沙箱只允许写 workspace 与临时目录，
+# 审计日志放在 $DSH_HOME 会被拒，且失败消息会污染每一次工具输出。
+
+
+def test_os_sandbox_moves_audit_log_to_tempdir(home):
+    import tempfile
+
+    setup = prepare_guard(home, mode="audit", os_sandbox=True)
+    assert setup is not None
+    assert setup.audit_log.parent.name == "agent-system-dsh-guard"
+    assert str(setup.audit_log).startswith(tempfile.gettempdir())
+    # shim 与策略文件只需读/执行，仍留在 DSH_HOME
+    assert setup.shim_path.parent == home / "guard"
+    assert setup.deny_file.parent == home / "guard"
+
+
+def test_audit_still_recorded_when_log_is_in_tempdir(home):
+    setup = prepare_guard(home, mode="audit", os_sandbox=True)
+    assert setup is not None
+    setup.audit_log.unlink(missing_ok=True)
+    result = _run_shim(setup, BENIGN)
+    assert result.returncode == 0, result.stderr
+    rows = _audit_lines(setup)
+    assert rows and rows[-1][3] == "allow"
+
+
+def test_unwritable_audit_log_does_not_pollute_output(home):
+    """审计写入失败必须静默：否则每条 bash 结果都带一行 stderr 噪声。"""
+    setup = prepare_guard(home, mode="audit")
+    assert setup is not None
+    env = {**os.environ, **setup.env(), "WORKSPACE_DSH_GUARD_LOG": "/nonexistent-dir-xyz/audit.tsv"}
+    result = subprocess.run(
+        [str(setup.shim_path), "-c", "echo still-runs"],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        env=env,
+    )
+    assert result.returncode == 0
+    assert "still-runs" in result.stdout
+    assert result.stderr.strip() == ""
+
+
+def test_describe_guard_reports_sandbox_audit_path(home):
+    import tempfile
+
+    payload = describe_guard(home, os_sandbox=True)
+    assert payload["audit_log"].startswith(tempfile.gettempdir())

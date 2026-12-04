@@ -917,7 +917,7 @@ def test_build_harness_without_guard_leaves_path_untouched(monkeypatch, tmp_path
     _install_fake_sdk(monkeypatch)
     monkeypatch.setattr(mod, "DEFAULT_DSH_HOME", str(tmp_path / "home"))
     monkeypatch.setattr(mod, "DEFAULT_PERMISSION_MODE", "danger-full-access")
-    monkeypatch.setattr(mod, "prepare_guard", lambda home: None)
+    monkeypatch.setattr(mod, "prepare_guard", lambda home, **kwargs: None)
 
     harness = DshAgentRuntime()._build_harness(tmp_path / "ws")
 

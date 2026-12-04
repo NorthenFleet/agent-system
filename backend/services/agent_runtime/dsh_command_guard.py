@@ -33,6 +33,7 @@ import logging
 import os
 import re
 import stat
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -93,9 +94,13 @@ fi
 
 if [ -n "$LOG_FILE" ]; then
   flat="$(printf '%s' "$cmd" | tr '\\n\\t' '  ')"
-  printf '%s\\t%s\\t%s\\t%s\\t%s\\n' \\
-    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$$" "$MODE" "$decision" "$flat" \\
-    >> "$LOG_FILE" 2>/dev/null || true
+  # 整个写入放进子 shell 并丢弃其 stderr：OS 沙箱下 LOG_FILE 可能不可写，
+  # 而重定向失败的消息由 shell 打印，外层 2>/dev/null 拦不住，会污染每次工具输出。
+  (
+    printf '%s\\t%s\\t%s\\t%s\\t%s\\n' \\
+      "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$$" "$MODE" "$decision" "$flat" \\
+      >> "$LOG_FILE"
+  ) 2>/dev/null || true
 fi
 
 if [ "$decision" = "deny" ] && [ "$MODE" = "enforce" ]; then
@@ -178,7 +183,20 @@ def _write_if_changed(path: Path, content: str, *, executable: bool = False) -> 
         path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
 
 
-def prepare_guard(dsh_home: Path, mode: str | None = None) -> GuardSetup | None:
+def _audit_log_path(dsh_home: Path, os_sandbox: bool) -> Path:
+    """审计日志路径。
+
+    OS 沙箱（workspace-write / read-only）只允许写 workspace 与临时目录，
+    ``$DSH_HOME`` 在可写集合之外——实测 2026-12-05：审计写入被拒，每次 bash
+    都会往工具输出里吐一行 `Operation not permitted`。因此沙箱开启时审计日志
+    改放临时目录；shim 与策略文件仍留在 ``$DSH_HOME/guard``（只需读与执行）。
+    """
+    if os_sandbox:
+        return Path(tempfile.gettempdir()) / "agent-system-dsh-guard" / "commands.audit.tsv"
+    return Path(dsh_home).expanduser() / "guard" / "commands.audit.tsv"
+
+
+def prepare_guard(dsh_home: Path, mode: str | None = None, *, os_sandbox: bool = False) -> GuardSetup | None:
     """在 ``$DSH_HOME/guard`` 下生成 shim 与策略文件。
 
     返回 ``None`` 表示闸门关闭（``off``）或生成失败——生成失败只记日志并放行，
@@ -192,12 +210,13 @@ def prepare_guard(dsh_home: Path, mode: str | None = None) -> GuardSetup | None:
         return None
 
     guard_dir = Path(dsh_home).expanduser() / "guard"
+    audit_log = _audit_log_path(dsh_home, os_sandbox)
     try:
         guard_dir.mkdir(parents=True, exist_ok=True)
+        audit_log.parent.mkdir(parents=True, exist_ok=True)
         patterns = resolve_deny_patterns()
         shim_path = guard_dir / "bash"
         deny_file = guard_dir / "deny.patterns"
-        audit_log = guard_dir / "commands.audit.tsv"
         _write_if_changed(shim_path, _SHIM_TEMPLATE, executable=True)
         # 末尾必须带换行，且绝不能出现空行（见 resolve_deny_patterns）。
         _write_if_changed(deny_file, "".join(f"{p}\n" for p in patterns))
@@ -216,7 +235,7 @@ def prepare_guard(dsh_home: Path, mode: str | None = None) -> GuardSetup | None:
     )
 
 
-def describe_guard(dsh_home: Path | None = None) -> dict:
+def describe_guard(dsh_home: Path | None = None, *, os_sandbox: bool = False) -> dict:
     """供 ``/api/v1/workspace/runtime`` 暴露的闸门状态。"""
     effective = (DEFAULT_GUARD_MODE or "audit").strip().lower()
     if effective not in GUARD_MODES:
@@ -226,5 +245,5 @@ def describe_guard(dsh_home: Path | None = None) -> dict:
         "deny_patterns": len(resolve_deny_patterns()),
     }
     if dsh_home:
-        payload["audit_log"] = str(Path(dsh_home).expanduser() / "guard" / "commands.audit.tsv")
+        payload["audit_log"] = str(_audit_log_path(Path(dsh_home), os_sandbox))
     return payload
