@@ -130,6 +130,37 @@ def ensure_v2_schema_compatibility():
             ))
 
 
+def ensure_finance_schema_compatibility():
+    """Keep the existing SQLite store compatible with incremental finance columns.
+
+    生产 PostgreSQL 由 Alembic 负责；SQLite 仅用于本地开发，启动时幂等补齐。
+    """
+    if not DATABASE_URL.startswith("sqlite"):
+        return
+
+    inspector = inspect(engine)
+    tables = set(inspector.get_table_names())
+    statements = []
+    if "payments" in tables:
+        columns = {column["name"] for column in inspector.get_columns("payments")}
+        if "confirmed_by_user_id" not in columns:
+            statements.append("ALTER TABLE payments ADD COLUMN confirmed_by_user_id INTEGER")
+        if "confirmation_note" not in columns:
+            statements.append("ALTER TABLE payments ADD COLUMN confirmation_note TEXT")
+    if "reconciliation_matches" in tables:
+        columns = {column["name"] for column in inspector.get_columns("reconciliation_matches")}
+        if "confirmation_note" not in columns:
+            statements.append("ALTER TABLE reconciliation_matches ADD COLUMN confirmation_note TEXT")
+
+    if not statements:
+        return
+
+    with engine.begin() as conn:
+        for statement in statements:
+            conn.execute(text(statement))
+    logger.info("finance schema compatibility applied: %s columns", len(statements))
+
+
 def ensure_task_table_ownership_compatibility(target_engine=None):
     """Separate the legacy planning aggregate from the canonical task ledger.
 
@@ -211,6 +242,7 @@ def ensure_db_initialized():
         Base.metadata.create_all(bind=engine)
         TaskPlanBase.metadata.create_all(bind=engine)
         ensure_v2_schema_compatibility()
+        ensure_finance_schema_compatibility()
     _initialized = True
 
 
@@ -248,6 +280,7 @@ def init_db():
         Base.metadata.create_all(bind=engine)
         TaskPlanBase.metadata.create_all(bind=engine)
     ensure_v2_schema_compatibility()
+    ensure_finance_schema_compatibility()
     print("数据库表已创建")
 
 
