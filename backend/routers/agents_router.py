@@ -25,11 +25,25 @@ from services.task_service import TaskService
 from services.cache_service import cache_service
 from routers.auth_router import get_current_user, require_role
 from websocket_manager import manager as ws_manager
+from services.agent_capability_audit_service import capability_audit_service
+from services.openclaw_runtime_inventory_service import RuntimeInventoryError
 
 router = APIRouter(prefix="/api/v2/agents", tags=["v2-agents"])
 
 HEARTBEAT_TIMEOUT = 60
 HEARTBEAT_OFFLINE = 300
+
+
+@router.get("/{agent_id}/capability-audit")
+def get_agent_capability_audit(
+    agent_id: str,
+    _user: dict = Depends(require_role("admin")),
+):
+    """Operator-only observations; does not enable Skills or run schedules."""
+    try:
+        return capability_audit_service.inspect(agent_id)
+    except RuntimeInventoryError as exc:
+        raise HTTPException(404 if exc.not_found else 503, detail=exc.code) from exc
 
 
 class HeartbeatRequest(BaseModel):

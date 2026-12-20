@@ -1,0 +1,121 @@
+{
+  "exit": 0,
+  "data": {
+    "summary": {
+      "T06": "completed",
+      "agents_verified": 16,
+      "source_files_verified": 4,
+      "focused_tests_passed": 58,
+      "capability_tests_passed": 54,
+      "full_tests_passed": 1487,
+      "baseline_failures": 9,
+      "new_failures": 0,
+      "native_reference_updates": 2,
+      "native_configuration_unchanged": true,
+      "pilot_rules_unchanged": true,
+      "role_permission_changes": 0,
+      "real_business_or_model_calls": 0,
+      "unauthenticated_capability_status": 401,
+      "health": {
+        "/health/live": 200,
+        "/health/ready": 200,
+        "/health": 200
+      },
+      "workers": {
+        "running": 2
+      },
+      "native_cron_jobs": 38,
+      "disabled_cron_jobs": 12,
+      "feishu_source_hashes_verified": 64,
+      "review_important_fixed": 9
+    },
+    "verified_at": "2026-11-16T11:50:13.856769+00:00",
+    "commit": "49e80f66b2810bee30470019aeaeebab5c48c4ad",
+    "base": "4ccfe2951692d04f446102c2b86c9b57c73a6df0",
+    "source_hashes": {
+      "backend/tests/test_agent_capability_audit.py": "61805f91771e5be7424e94bcb9c22f0b330ebf78a0a06bfdc3af635869e7a998",
+      "backend/services/agent_capability_audit_service.py": "6ccad97c8326f2cf84175dc2d2e0858f3e6e412454c6865305c4df24473d71a3",
+      "backend/services/skill_manager.py": "8c54e01bdf583e74627f0511d399c4ffe52209d4e7b3bc03bc1c2fe55373adf9",
+      "backend/routers/agents_router.py": "71eb11f12a56e27673ef43e6d1a3f1e72566c171f7917b838df15fb8ee30fea3"
+    },
+    "native_hashes": {
+      "config": "62e3fecb15da46b008bb7216fe2e2f505c4f61da3f79596aa49a2012624d1b39",
+      "main": "f77ed87cb0cc3e00d99d682d35e10eba7e78f410ad5c2a2840b1c9839180a98b",
+      "optimus": "7644bf6fb34e9bea2fa820a5170ec98c495bf701119b8bf153ee8937de58ace2",
+      "ironhide": "14a2112880948ab8c5086766d31793402a9d12426f59c7dbe0c4872a9e4fb255",
+      "inspector": "25a1fcda4c3a95e098245ee06f9f8e9ade2d2f048bc38f88097b52e82e7176af"
+    },
+    "native_reference_patches": [
+      {
+        "name": "ratchet_knowledge_reference",
+        "path": "/Users/apple/.openclaw/workspace/agents/ratchet/workspace/AGENTS.md",
+        "before": "a1916246dbba7ef198004efdc0195cb5fe971ed8967e667b1406475c2ac68922",
+        "after": "4f12e6b1999d7a0f288dfd34f945eb1308488a554faed0411fc53b8c10e9900a",
+        "changed_occurrences": 2,
+        "mode": 420,
+        "change_kind": "literal_path_repair",
+        "rollback": "private byte-exact backup; preserve any later edit"
+      },
+      {
+        "name": "legacy_memory_technical_notice",
+        "path": "/Users/apple/.openclaw/workspace/memory-system-doc.md",
+        "before": "e0812be7e9cc1274c75d24622f03ae35958fb9b4069827d591acbc2a330f2670",
+        "after": "dbba5599cff6081e977c7892bcc776e23a7478feac5eed98f7e4b80a56df962c",
+        "changed_occurrences": 1,
+        "mode": 420,
+        "change_kind": "historical_migration_notice",
+        "rollback": "private byte-exact backup; preserve any later edit"
+      }
+    ],
+    "full_suite": {
+      "exit": 1,
+      "seconds": 200.44,
+      "log": "/private/tmp/agent-system-openclaw-t06-evidence-20261116/final-full.log",
+      "tail": "id this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html\n    @pytest.mark.asyncio\n\ntests/test_projects_v3.py:385\n  /private/tmp/agent-system-openclaw-t06-20261116/backend/tests/test_projects_v3.py:385: PytestUnknownMarkWarning: Unknown pytest.mark.asyncio - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html\n    @pytest.mark.asyncio\n\ntests/test_projects_v3.py:458\n  /private/tmp/agent-system-openclaw-t06-20261116/backend/tests/test_projects_v3.py:458: PytestUnknownMarkWarning: Unknown pytest.mark.asyncio - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html\n    @pytest.mark.asyncio\n\ntests/test_projects_v3.py:498\n  /private/tmp/agent-system-openclaw-t06-20261116/backend/tests/test_projects_v3.py:498: PytestUnknownMarkWarning: Unknown pytest.mark.asyncio - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html\n    @pytest.mark.asyncio\n\ntests/test_scheduler_integration.py:170\n  /private/tmp/agent-system-openclaw-t06-20261116/backend/tests/test_scheduler_integration.py:170: PytestUnknownMarkWarning: Unknown pytest.mark.asyncio - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html\n    @pytest.mark.asyncio\n\ntests/test_scheduler_integration.py:182\n  /private/tmp/agent-system-openclaw-t06-20261116/backend/tests/test_scheduler_integration.py:182: PytestUnknownMarkWarning: Unknown pytest.mark.asyncio - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html\n    @pytest.mark.asyncio\n\ntests/test_scheduler_integration.py:193\n  /private/tmp/agent-system-openclaw-t06-20261116/backend/tests/test_scheduler_integration.py:193: PytestUnknownMarkWarning: Unknown pytest.mark.asyncio - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html\n    @pytest.mark.asyncio\n\ntests/test_scheduler_integration.py:206\n  /private/tmp/agent-system-openclaw-t06-20261116/backend/tests/test_scheduler_integration.py:206: PytestUnknownMarkWarning: Unknown pytest.mark.asyncio - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html\n    @pytest.mark.asyncio\n\ntests/test_scheduler_integration.py:219\n  /private/tmp/agent-system-openclaw-t06-20261116/backend/tests/test_scheduler_integration.py:219: PytestUnknownMarkWarning: Unknown pytest.mark.asyncio - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html\n    @pytest.mark.asyncio\n\ntests/test_scheduler_integration.py:230\n  /private/tmp/agent-system-openclaw-t06-20261116/backend/tests/test_scheduler_integration.py:230: PytestUnknownMarkWarning: Unknown pytest.mark.asyncio - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html\n    @pytest.mark.asyncio\n\ntests/test_scheduler_integration.py:241\n  /private/tmp/agent-system-openclaw-t06-20261116/backend/tests/test_scheduler_integration.py:241: PytestUnknownMarkWarning: Unknown pytest.mark.asyncio - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html\n    @pytest.mark.asyncio\n\ntests/test_scheduler_integration.py:273\n  /private/tmp/agent-system-openclaw-t06-20261116/backend/tests/test_scheduler_integration.py:273: PytestUnknownMarkWarning: Unknown pytest.mark.asyncio - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html\n    @pytest.mark.asyncio\n\ntests/test_skills_v3.py:48\n  /private/tmp/agent-system-openclaw-t06-20261116/backend/tests/test_skills_v3.py:48: PytestUnknownMarkWarning: Unknown pytest.mark.asyncio - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html\n    @pytest.mark.asyncio\n\nmodels/task_plan.py:23\n  /private/tmp/agent-system-openclaw-t06-20261116/backend/models/task_plan.py:23: MovedIn20Warning: The ``declarative_base()`` function is now available as sqlalchemy.orm.declarative_base(). (deprecated since: 2.0) (Background on SQLAlchemy 2.0 at: https://sqlalche.me/e/b8d9)\n    Base = declarative_base()\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED tests/test_computer_use_regressions.py::test_invalid_planning_never_saves_fallback[not JSON]\nFAILED tests/test_computer_use_regressions.py::test_invalid_planning_never_saves_fallback[{\"steps\":[]}]\nFAILED tests/test_computer_use_regressions.py::test_invalid_planning_never_saves_fallback[{\"steps\":[{\"title\":\"\\u7528\\u6237\\u5ba1\\u6279\"}]}]\nFAILED tests/test_computer_use_regressions.py::test_invalid_planning_never_saves_fallback[{\"steps\":[{\"title\":\"\\u5ba1\\u6838\",\"evidence_required\":[{\"type\":\"review_report\"}]}]}]\nFAILED tests/test_computer_use_regressions.py::test_invalid_planning_never_saves_fallback[{\"steps\":[{\"title\":\"\\u5ba1\\u6838\",\"output_contract\":{\"artifact_types\":[{\"type\":\"document\"}]}}]}]\nFAILED tests/test_context_router.py::test_admin_can_inspect_and_backfill_vector_memory\nFAILED tests/test_graph_memory_bridge_deploy.py::test_deploy_builds_tests_records_version_and_becomes_noop\nFAILED tests/test_graph_memory_bridge_deploy.py::test_plugin_version_change_invalidates_verified_manifest\nFAILED tests/test_tasks_router_v2.py::TestTasksRouterV2::test_list_tasks_pagination\n9 failed, 1487 passed, 228 skipped, 2 xfailed, 33 warnings in 198.12s (0:03:18)\n",
+      "failures": [
+        "FAILED tests/test_computer_use_regressions.py::test_invalid_planning_never_saves_fallback[not JSON]",
+        "FAILED tests/test_computer_use_regressions.py::test_invalid_planning_never_saves_fallback[{\"steps\":[]}]",
+        "FAILED tests/test_computer_use_regressions.py::test_invalid_planning_never_saves_fallback[{\"steps\":[{\"title\":\"\\u7528\\u6237\\u5ba1\\u6279\"}]}]",
+        "FAILED tests/test_computer_use_regressions.py::test_invalid_planning_never_saves_fallback[{\"steps\":[{\"title\":\"\\u5ba1\\u6838\",\"evidence_required\":[{\"type\":\"review_report\"}]}]}]",
+        "FAILED tests/test_computer_use_regressions.py::test_invalid_planning_never_saves_fallback[{\"steps\":[{\"title\":\"\\u5ba1\\u6838\",\"output_contract\":{\"artifact_types\":[{\"type\":\"document\"}]}}]}]",
+        "FAILED tests/test_context_router.py::test_admin_can_inspect_and_backfill_vector_memory",
+        "FAILED tests/test_graph_memory_bridge_deploy.py::test_deploy_builds_tests_records_version_and_becomes_noop",
+        "FAILED tests/test_graph_memory_bridge_deploy.py::test_plugin_version_change_invalidates_verified_manifest",
+        "FAILED tests/test_tasks_router_v2.py::TestTasksRouterV2::test_list_tasks_pagination"
+      ]
+    },
+    "baseline_suite": {
+      "exit": 1,
+      "seconds": 196.12,
+      "log": "/private/tmp/agent-system-openclaw-t06-evidence-20261116/03-baseline-full.log",
+      "tail": "id this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html\n    @pytest.mark.asyncio\n\ntests/test_projects_v3.py:385\n  /private/tmp/agent-system-openclaw-t06-20261116/backend/tests/test_projects_v3.py:385: PytestUnknownMarkWarning: Unknown pytest.mark.asyncio - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html\n    @pytest.mark.asyncio\n\ntests/test_projects_v3.py:458\n  /private/tmp/agent-system-openclaw-t06-20261116/backend/tests/test_projects_v3.py:458: PytestUnknownMarkWarning: Unknown pytest.mark.asyncio - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html\n    @pytest.mark.asyncio\n\ntests/test_projects_v3.py:498\n  /private/tmp/agent-system-openclaw-t06-20261116/backend/tests/test_projects_v3.py:498: PytestUnknownMarkWarning: Unknown pytest.mark.asyncio - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html\n    @pytest.mark.asyncio\n\ntests/test_scheduler_integration.py:170\n  /private/tmp/agent-system-openclaw-t06-20261116/backend/tests/test_scheduler_integration.py:170: PytestUnknownMarkWarning: Unknown pytest.mark.asyncio - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html\n    @pytest.mark.asyncio\n\ntests/test_scheduler_integration.py:182\n  /private/tmp/agent-system-openclaw-t06-20261116/backend/tests/test_scheduler_integration.py:182: PytestUnknownMarkWarning: Unknown pytest.mark.asyncio - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html\n    @pytest.mark.asyncio\n\ntests/test_scheduler_integration.py:193\n  /private/tmp/agent-system-openclaw-t06-20261116/backend/tests/test_scheduler_integration.py:193: PytestUnknownMarkWarning: Unknown pytest.mark.asyncio - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html\n    @pytest.mark.asyncio\n\ntests/test_scheduler_integration.py:206\n  /private/tmp/agent-system-openclaw-t06-20261116/backend/tests/test_scheduler_integration.py:206: PytestUnknownMarkWarning: Unknown pytest.mark.asyncio - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html\n    @pytest.mark.asyncio\n\ntests/test_scheduler_integration.py:219\n  /private/tmp/agent-system-openclaw-t06-20261116/backend/tests/test_scheduler_integration.py:219: PytestUnknownMarkWarning: Unknown pytest.mark.asyncio - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html\n    @pytest.mark.asyncio\n\ntests/test_scheduler_integration.py:230\n  /private/tmp/agent-system-openclaw-t06-20261116/backend/tests/test_scheduler_integration.py:230: PytestUnknownMarkWarning: Unknown pytest.mark.asyncio - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html\n    @pytest.mark.asyncio\n\ntests/test_scheduler_integration.py:241\n  /private/tmp/agent-system-openclaw-t06-20261116/backend/tests/test_scheduler_integration.py:241: PytestUnknownMarkWarning: Unknown pytest.mark.asyncio - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html\n    @pytest.mark.asyncio\n\ntests/test_scheduler_integration.py:273\n  /private/tmp/agent-system-openclaw-t06-20261116/backend/tests/test_scheduler_integration.py:273: PytestUnknownMarkWarning: Unknown pytest.mark.asyncio - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html\n    @pytest.mark.asyncio\n\ntests/test_skills_v3.py:48\n  /private/tmp/agent-system-openclaw-t06-20261116/backend/tests/test_skills_v3.py:48: PytestUnknownMarkWarning: Unknown pytest.mark.asyncio - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html\n    @pytest.mark.asyncio\n\nmodels/task_plan.py:23\n  /private/tmp/agent-system-openclaw-t06-20261116/backend/models/task_plan.py:23: MovedIn20Warning: The ``declarative_base()`` function is now available as sqlalchemy.orm.declarative_base(). (deprecated since: 2.0) (Background on SQLAlchemy 2.0 at: https://sqlalche.me/e/b8d9)\n    Base = declarative_base()\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED tests/test_computer_use_regressions.py::test_invalid_planning_never_saves_fallback[not JSON]\nFAILED tests/test_computer_use_regressions.py::test_invalid_planning_never_saves_fallback[{\"steps\":[]}]\nFAILED tests/test_computer_use_regressions.py::test_invalid_planning_never_saves_fallback[{\"steps\":[{\"title\":\"\\u7528\\u6237\\u5ba1\\u6279\"}]}]\nFAILED tests/test_computer_use_regressions.py::test_invalid_planning_never_saves_fallback[{\"steps\":[{\"title\":\"\\u5ba1\\u6838\",\"evidence_required\":[{\"type\":\"review_report\"}]}]}]\nFAILED tests/test_computer_use_regressions.py::test_invalid_planning_never_saves_fallback[{\"steps\":[{\"title\":\"\\u5ba1\\u6838\",\"output_contract\":{\"artifact_types\":[{\"type\":\"document\"}]}}]}]\nFAILED tests/test_context_router.py::test_admin_can_inspect_and_backfill_vector_memory\nFAILED tests/test_graph_memory_bridge_deploy.py::test_deploy_builds_tests_records_version_and_becomes_noop\nFAILED tests/test_graph_memory_bridge_deploy.py::test_plugin_version_change_invalidates_verified_manifest\nFAILED tests/test_tasks_router_v2.py::TestTasksRouterV2::test_list_tasks_pagination\n9 failed, 1433 passed, 228 skipped, 2 xfailed, 33 warnings in 193.55s (0:03:13)\n",
+      "failures": [
+        "FAILED tests/test_computer_use_regressions.py::test_invalid_planning_never_saves_fallback[not JSON]",
+        "FAILED tests/test_computer_use_regressions.py::test_invalid_planning_never_saves_fallback[{\"steps\":[]}]",
+        "FAILED tests/test_computer_use_regressions.py::test_invalid_planning_never_saves_fallback[{\"steps\":[{\"title\":\"\\u7528\\u6237\\u5ba1\\u6279\"}]}]",
+        "FAILED tests/test_computer_use_regressions.py::test_invalid_planning_never_saves_fallback[{\"steps\":[{\"title\":\"\\u5ba1\\u6838\",\"evidence_required\":[{\"type\":\"review_report\"}]}]}]",
+        "FAILED tests/test_computer_use_regressions.py::test_invalid_planning_never_saves_fallback[{\"steps\":[{\"title\":\"\\u5ba1\\u6838\",\"output_contract\":{\"artifact_types\":[{\"type\":\"document\"}]}}]}]",
+        "FAILED tests/test_context_router.py::test_admin_can_inspect_and_backfill_vector_memory",
+        "FAILED tests/test_graph_memory_bridge_deploy.py::test_deploy_builds_tests_records_version_and_becomes_noop",
+        "FAILED tests/test_graph_memory_bridge_deploy.py::test_plugin_version_change_invalidates_verified_manifest",
+        "FAILED tests/test_tasks_router_v2.py::TestTasksRouterV2::test_list_tasks_pagination"
+      ]
+    },
+    "deployed_focused_suite": {
+      "exit": 0,
+      "seconds": 3.4,
+      "log": "/private/tmp/agent-system-openclaw-t06-evidence-20261116/25-deployed-focused.log",
+      "tail": "..........................................................               [100%]\n=============================== warnings summary ===============================\ndatabase.py:80\n  /Users/apple/工作桌面/Workspace/agent-system/backend/database.py:80: MovedIn20Warning: The ``declarative_base()`` function is now available as sqlalchemy.orm.declarative_base(). (deprecated since: 2.0) (Background on SQLAlchemy 2.0 at: https://sqlalche.me/e/b8d9)\n    Base = declarative_base()\n\nrouters/automation_router.py:55\n  /Users/apple/工作桌面/Workspace/agent-system/backend/routers/automation_router.py:55: PydanticDeprecatedSince20: `min_items` is deprecated and will be removed, use `min_length` instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.12/migration/\n    actions: List[ActionItem] = Field(..., min_items=1, description=\"动作列表\")\n\nmain_slim_v2.py:206\n  /Users/apple/工作桌面/Workspace/agent-system/backend/main_slim_v2.py:206: DeprecationWarning: \n          on_event is deprecated, use lifespan event handlers instead.\n  \n          Read more about it in the\n          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).\n          \n    @app.on_event(\"startup\")\n\nvenv/lib/python3.14/site-packages/fastapi/applications.py:4599\nvenv/lib/python3.14/site-packages/fastapi/applications.py:4599\n  /Users/apple/工作桌面/Workspace/agent-system/backend/venv/lib/python3.14/site-packages/fastapi/applications.py:4599: DeprecationWarning: \n          on_event is deprecated, use lifespan event handlers instead.\n  \n          Read more about it in the\n          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).\n          \n    return self.router.on_event(event_type)\n\nmain_slim_v2.py:258\n  /Users/apple/工作桌面/Workspace/agent-system/backend/main_slim_v2.py:258: DeprecationWarning: \n          on_event is deprecated, use lifespan event handlers instead.\n  \n          Read more about it in the\n          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).\n          \n    @app.on_event(\"shutdown\")\n\ntests/test_skills_v3.py:48\n  /Users/apple/工作桌面/Workspace/agent-system/backend/tests/test_skills_v3.py:48: PytestUnknownMarkWarning: Unknown pytest.mark.asyncio - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html\n    @pytest.mark.asyncio\n\ntests/test_agent_capability_audit.py::test_capability_endpoint_requires_admin\n  /Users/apple/工作桌面/Workspace/agent-system/backend/models/task_plan.py:23: MovedIn20Warning: The ``declarative_base()`` function is now available as sqlalchemy.orm.declarative_base(). (deprecated since: 2.0) (Background on SQLAlchemy 2.0 at: https://sqlalche.me/e/b8d9)\n    Base = declarative_base()\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n58 passed, 8 warnings in 2.09s\n",
+      "failures": []
+    },
+    "matrix_ref": "/private/tmp/agent-system-openclaw-t06-evidence-20261116/26-deployed-matrix.json",
+    "acceptance_limits": [
+      "Hook actual registration and trigger are unknown without supported agent-scoped receipts",
+      "Native skill_usage does not prove execution success",
+      "Session snapshots are historical and have no native configuration content pin",
+      "Cron healthy is a recent attributed scheduler receipt consistent with CLI state, not business acceptance; current revision may be unobserved",
+      "Native CLI pagination without offset flags is reported partial and counts unknown"
+    ],
+    "private_backups_exported": false
+  }
+}

@@ -189,3 +189,53 @@
 - Status: [DR4 工具调用控制与持久化回执](docs/DECISION-ROUTING-PHASE-4.md) 核心实现与本地验证完成，默认关闭。
 - Scope: 仅隔离代码候选；专用插件通过本地控制器执行文件操作，逐调用复核租约、路径和预算，先提交意图再操作并留存回执。未闭合意图、拒绝或未知副作用阻止候选通过。
 - Gate: 本地回归、插件 RPC 和安装版本工具策略通过；真实模型/生产并发/视觉验收及源分支集成待执行。
+
+## Runtime Reliability and User Value Governance
+- Status: OR-01 design and implementation checklist prepared on 2026-11-08; see [O0/O1 implementation and evidence](docs/SYSTEM-OPTIMIZATION-PHASE-O0-O1.md): first-batch tools and relevant checks delivered; backlog decisions, UI timeout diagnosis and full production acceptance remain open.
+- Detailed subplan: [可靠运行与使用收益优化方案](docs/SYSTEM-RELIABILITY-AND-VALUE-OPTIMIZATION-PLAN.md); [实施清单](docs/superpowers/plans/2026-11-08-system-reliability-and-value.md).
+- Priority: reproducible runtime baseline → truthful execution/human-wait states and backlog review → reviewed knowledge release → verified real delivery → shadow observation and measured user value → targeted maintenance and expansion decisions.
+- Authority: retain Mission, WorkRun, Knowledge and Memory ownership; monitoring is a read-only projection, configured roles do not imply online agents, and review files do not authorize state transitions.
+- Acceptance: separate implementation, deployment, operational verification, independent human quality labels and measured benefit; shadow retrieval does not prove improved execution outcomes. Existing SB/DR production gates remain in force.
+
+
+## OpenClaw工作台 P1-A：路径与原生摘录（已验收）
+
+验收：2026-11-08T11:00:04.111473+00:00。本子方案T01/T02 completed，代码 `145a4d2b247643fe537ed97ab08cbaec2bafe2e3`。16 Agent复用统一原生路径清单，main实际为workspace-main；新增管理员只读 `/api/v3/agents/{agent_id}/runtime-manifest`。记忆浏览与辅助检索保留范围检查并拒绝软链接越界。
+
+原生会话经export-trajectory的events.jsonl事件封套读取，诊断branch不作为稳定游标源；v3状态、追加标记和pending_indexes支持断点、去重及索引恢复。首轮94条辅助笔记；修复已有Ollama provider注册缺口后，连续两轮0条且索引队列清空。初次仅接入既有会话尾部80源事件，旧历史省略显式记录；缺口不猜测游标。原生历史与长期MEMORY未变。
+
+原launchd任务仍1800秒运行，解释器使用后端既有venv，部署入口软链接到受版本管理源。仅补齐已配置的本机Ollama embedding provider，明确关闭模型发现和节点推理。77项专项通过；全量1194通过，8失败/5错误均为基线已有，无新增失败。
+
+[实施与回滚证据](docs/OPENCLAW-P1A-NATIVE-MEMORY-20261108.md)；[详细设计](docs/superpowers/specs/2026-11-08-mac-mini-openclaw-workbench-design.md)；[任务计划](docs/superpowers/plans/2026-11-08-mac-mini-openclaw-workbench-plan.md)。T03—T11仍按原优先级待实施。
+
+
+## OpenClaw工作台 P1-B T03：规则分层与版本回执已验收
+
+T03 completed，规则 `2026.11.09-pilot.1`，代码 `ac680c69126bc15c9350563a234aa8cdb904ccaa`。main/optimus/ironhide/inspector的托管规则已发布；4个真实新会话完整加载AGENTS，Skills快照24/24/22/20匹配。最终场景题由Agent自主选择处理路径，标准答案仅本地比对，均无工具调用。4条最终版本回执落现有context_pack_items.metadata并回读。
+
+规划、执行和评估核对版本、原生整文件摘要与运行配置；变化要求走既有反馈/重新规划，不原地替换批准契约。必需规则不随可选记忆故障降级；发布/回滚使用私有签名journal恢复中断。用户提交的项目引用按实际task约束来源记录，不冒充已验证的注册库。83项相关测试通过，全量1280通过；8失败/5错误与基线一致，无新增失败。原生配置、非托管内容和Skill权限保留。
+
+详见 [T03实施、场景、回执与回滚](docs/OPENCLAW-P1B-T03-POLICY-RECEIPT-20261109.md)。T01/T02/T03 completed；T04—T11仍为proposed。
+
+
+## OpenClaw工作台 P1-B T04：证据强制试点已验收
+
+T04 completed，scope `2026.11.11-pilot.1`，代码 `16328ab9b5b1eba07e46f217fd28a5402065d8ce`。真实项目 `proj-b098ac3dbf` 的新analysis/testing、L0/L1、显式side_effect=false在main/optimus/ironhide/inspector中强制；T03规则版本保持 `2026.11.09-pilot.1`。批准前冻结scope，绑定规划/执行context、稳定证据ID和规则/原生来源；当前目录物理报告验证SHA-256，交付逐步骤复查。缺证据/旧回执/ACK/显式失败/过期租约不能完成，范围外及既有strict行为保留。
+
+单次work_run先保留执行权，再初始化context；结果不明且已保留的失联尝试停止自动重跑。复用原work_run/租约/补偿和任务状态表；Inspector只补现有身份映射，不扩原生权限。候选及部署后各10类受控新任务通过，隔离数据库、4个Agent均覆盖，无模型调用、业务消息或Memory发布。212项聚焦通过，全量1357通过，8失败/5错误与基线逐项相同，无新增失败。13个文件已部署，健康三项200、两个Worker正常，原生配置和四AGENTS哈希不变。
+
+回退只显式停止新scope招募，保留已批准冻结契约和V2校验；不能直接退回忽略scope的旧代码。远程URI解析仍拒绝，通用远程工作提示与本地报告契约区分作为Minor T04-F01后续处理。
+
+详见 [T04实施、10类验收与回退](docs/OPENCLAW-P1B-T04-EVIDENCE-GATE-20261111.md)。最新状态：T01—T04 completed；T05—T11 proposed。下方或前文各阶段旧结论均保留其原验收时间，以本节和结构化进度为当前状态。
+
+## OpenClaw工作台 P1-B T05：提炼来源、审核与恢复已验收
+
+T05 completed，代码 `fdb1ed82a7746ca35e1e4dcec0890d206e5b3c0a`，验收 2026-11-16T07:21:37.427031+00:00。规范PostgreSQL任务来源与独立记忆SQLite保持现有所有者；持久提炼决定与交付同事务，复用候选队列公平恢复，业务不重跑。来源范围、当前证据/文件哈希、执行回执与依赖修订在入队、审核、读取和投影时复核；失效撤回，暂时故障降级，用户新修订受CAS保护。项目profile存项目记忆，不覆盖全局偏好。
+
+72项专项、246项聚焦及部署后回归通过；全量1433通过，保留新鲜基线相同9失败。4个Agent、9类真实隔离PostgreSQL/SQLite演练与签名图谱桥通过，队列中断后业务一次、候选一条。25个文件已部署，健康三项200、两Worker正常，原生配置和AGENTS未变；1条旧范围错误记忆已撤回并保留审核历史。现网检索仍为shadow，质量晋级留T08。
+
+[T05实施、验收与回退](docs/OPENCLAW-P1B-T05-MEMORY-SOURCE-RECOVERY-20261116.md)。最新状态T01—T05 completed，T06—T11 proposed；此前阶段描述保留其原验收时间。
+
+## OpenClaw P2 T06 能力与调度健康矩阵已验收
+
+2026-11-16T11:50:13.856769+00:00，16/16 Agent的Skills、Hooks、原生cron和共享launchd观测完成。阶段/来源/版本/时间分离，缺观测不填false/0；58项聚焦通过，全量1487通过，保留原基线9失败，无新增失败。角色权限与禁用配置保持；2处知识引用及旧技术说明修正。T01—T06 completed，T07—T11 proposed。[T06实施、矩阵与回退](docs/OPENCLAW-P2-T06-CAPABILITY-MATRIX-20261116.md)。

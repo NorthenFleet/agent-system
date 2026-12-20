@@ -1,0 +1,7 @@
+{
+  "exit": 0,
+  "seconds": 14.06,
+  "log": "/private/tmp/agent-system-openclaw-t05-evidence-20261116/27c-deployed-shadow-source.log",
+  "tail": "........................................................................ [100%]\n=============================== warnings summary ===============================\ndatabase.py:80\n  /Users/apple/工作桌面/Workspace/agent-system/backend/database.py:80: MovedIn20Warning: The ``declarative_base()`` function is now available as sqlalchemy.orm.declarative_base(). (deprecated since: 2.0) (Background on SQLAlchemy 2.0 at: https://sqlalche.me/e/b8d9)\n    Base = declarative_base()\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n72 passed, 1 warning in 13.40s\n",
+  "failures": []
+}

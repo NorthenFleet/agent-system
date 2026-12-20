@@ -1,0 +1,3881 @@
+{
+  "schema_version": "agent-capability-role-review.v1",
+  "source_observed_at": "2026-11-16T11:42:47.277166+00:00",
+  "applied_permission_changes": 0,
+  "agents": [
+    {
+      "agent_id": "bumblebee",
+      "role": "运行协调",
+      "before_filter": [
+        "healthcheck",
+        "node-connect",
+        "session-logs",
+        "tmux",
+        "model-usage",
+        "skill-creator",
+        "feishu-doc",
+        "feishu-drive",
+        "github",
+        "cron",
+        "ninja-dispatch",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation",
+        "obsidian"
+      ],
+      "proposed_filter": [
+        "healthcheck",
+        "node-connect",
+        "session-logs",
+        "tmux",
+        "model-usage",
+        "skill-creator",
+        "feishu-doc",
+        "feishu-drive",
+        "github",
+        "cron",
+        "ninja-dispatch",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation",
+        "obsidian"
+      ],
+      "permission_change": false,
+      "rollback_filter": [
+        "healthcheck",
+        "node-connect",
+        "session-logs",
+        "tmux",
+        "model-usage",
+        "skill-creator",
+        "feishu-doc",
+        "feishu-drive",
+        "github",
+        "cron",
+        "ninja-dispatch",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation",
+        "obsidian"
+      ],
+      "alpha_star_review": [
+        {
+          "name": "alphastar-conservative-offline",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-contract-policy",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-data-curriculum",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-human-prior",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-pfsp-curriculum",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-robust-evaluation",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-role-league",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-split-off-policy",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        }
+      ],
+      "unavailable_declarations": [
+        {
+          "name": "cron",
+          "reasons": [
+            "not_discovered"
+          ],
+          "action": "review_skill_vs_native_tool_mapping_no_automatic_install"
+        },
+        {
+          "name": "model-usage",
+          "reasons": [
+            "globally_disabled",
+            "missing_bins:codexbar"
+          ],
+          "action": "keep_disabled"
+        },
+        {
+          "name": "obsidian",
+          "reasons": [
+            "globally_disabled",
+            "missing_bins:obsidian"
+          ],
+          "action": "keep_disabled"
+        }
+      ],
+      "copy_review": [
+        {
+          "name": "codex-delegate",
+          "sources": [
+            {
+              "name": "codex-delegate",
+              "path": "/Users/apple/.openclaw/skills/codex-delegate/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "35e6dafb483ff00a029e83538b58649b3de148e30c47d02e6a270d26f038ac5f",
+              "bytes": 4409,
+              "version": "1.0.0",
+              "resolved_path": "/Users/apple/.openclaw/skills/codex-delegate/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "codex-delegate",
+              "path": "/Users/apple/.openclaw/workspace/skills/codex-delegate/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "35e6dafb483ff00a029e83538b58649b3de148e30c47d02e6a270d26f038ac5f",
+              "bytes": 4409,
+              "version": "1.0.0",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/codex-delegate/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        },
+        {
+          "name": "command-center",
+          "sources": [
+            {
+              "name": "command-center",
+              "path": "/Users/apple/.openclaw/skills/command-center/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "0b9fdec5aaf0deaf6a27da5f10437f142d798b2e929e75dd4a33e0c40ad4e6f3",
+              "bytes": 4759,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/skills/command-center/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "command-center",
+              "path": "/Users/apple/.openclaw/workspace/skills/command-center/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "0b9fdec5aaf0deaf6a27da5f10437f142d798b2e929e75dd4a33e0c40ad4e6f3",
+              "bytes": 4759,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/command-center/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        },
+        {
+          "name": "ninja-dispatch",
+          "sources": [
+            {
+              "name": "ninja-dispatch",
+              "path": "/Users/apple/.openclaw/skills/ninja-dispatch/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "af08f55c56a65e6e977492d93f5b315ad845801c149e8b24f776febd4e236248",
+              "bytes": 4486,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/skills/ninja-dispatch/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "ninja-dispatch",
+              "path": "/Users/apple/.openclaw/workspace/skills/ninja-dispatch/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "af08f55c56a65e6e977492d93f5b315ad845801c149e8b24f776febd4e236248",
+              "bytes": 4486,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/ninja-dispatch/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        }
+      ],
+      "copy_action": "retain_legacy_for_rollback; native precedence selects current source; do not delete without reference audit",
+      "source_config_sha256": "62e3fecb15da46b008bb7216fe2e2f505c4f61da3f79596aa49a2012624d1b39"
+    },
+    {
+      "agent_id": "donatello",
+      "role": "前端开发",
+      "before_filter": [
+        "github",
+        "coding-agent",
+        "codex-delegate",
+        "spike",
+        "skill-creator",
+        "browser-automation",
+        "canvas",
+        "feishu-doc",
+        "diagram-maker",
+        "tmux",
+        "ninja-dispatch",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation",
+        "obsidian"
+      ],
+      "proposed_filter": [
+        "github",
+        "coding-agent",
+        "codex-delegate",
+        "spike",
+        "skill-creator",
+        "browser-automation",
+        "canvas",
+        "feishu-doc",
+        "diagram-maker",
+        "tmux",
+        "ninja-dispatch",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation",
+        "obsidian"
+      ],
+      "permission_change": false,
+      "rollback_filter": [
+        "github",
+        "coding-agent",
+        "codex-delegate",
+        "spike",
+        "skill-creator",
+        "browser-automation",
+        "canvas",
+        "feishu-doc",
+        "diagram-maker",
+        "tmux",
+        "ninja-dispatch",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation",
+        "obsidian"
+      ],
+      "alpha_star_review": [
+        {
+          "name": "alphastar-conservative-offline",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-contract-policy",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-data-curriculum",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-human-prior",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-pfsp-curriculum",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-robust-evaluation",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-role-league",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-split-off-policy",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        }
+      ],
+      "unavailable_declarations": [
+        {
+          "name": "browser-automation",
+          "reasons": [
+            "not_discovered"
+          ],
+          "action": "review_skill_vs_native_tool_mapping_no_automatic_install"
+        },
+        {
+          "name": "canvas",
+          "reasons": [
+            "not_discovered"
+          ],
+          "action": "review_skill_vs_native_tool_mapping_no_automatic_install"
+        },
+        {
+          "name": "coding-agent",
+          "reasons": [
+            "globally_disabled",
+            "missing_config:skills.entries.coding-agent.enabled"
+          ],
+          "action": "keep_disabled"
+        },
+        {
+          "name": "obsidian",
+          "reasons": [
+            "globally_disabled",
+            "missing_bins:obsidian"
+          ],
+          "action": "keep_disabled"
+        }
+      ],
+      "copy_review": [
+        {
+          "name": "codex-delegate",
+          "sources": [
+            {
+              "name": "codex-delegate",
+              "path": "/Users/apple/.openclaw/skills/codex-delegate/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "35e6dafb483ff00a029e83538b58649b3de148e30c47d02e6a270d26f038ac5f",
+              "bytes": 4409,
+              "version": "1.0.0",
+              "resolved_path": "/Users/apple/.openclaw/skills/codex-delegate/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "codex-delegate",
+              "path": "/Users/apple/.openclaw/workspace/skills/codex-delegate/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "35e6dafb483ff00a029e83538b58649b3de148e30c47d02e6a270d26f038ac5f",
+              "bytes": 4409,
+              "version": "1.0.0",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/codex-delegate/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        },
+        {
+          "name": "command-center",
+          "sources": [
+            {
+              "name": "command-center",
+              "path": "/Users/apple/.openclaw/skills/command-center/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "0b9fdec5aaf0deaf6a27da5f10437f142d798b2e929e75dd4a33e0c40ad4e6f3",
+              "bytes": 4759,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/skills/command-center/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "command-center",
+              "path": "/Users/apple/.openclaw/workspace/skills/command-center/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "0b9fdec5aaf0deaf6a27da5f10437f142d798b2e929e75dd4a33e0c40ad4e6f3",
+              "bytes": 4759,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/command-center/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        },
+        {
+          "name": "ninja-dispatch",
+          "sources": [
+            {
+              "name": "ninja-dispatch",
+              "path": "/Users/apple/.openclaw/skills/ninja-dispatch/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "af08f55c56a65e6e977492d93f5b315ad845801c149e8b24f776febd4e236248",
+              "bytes": 4486,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/skills/ninja-dispatch/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "ninja-dispatch",
+              "path": "/Users/apple/.openclaw/workspace/skills/ninja-dispatch/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "af08f55c56a65e6e977492d93f5b315ad845801c149e8b24f776febd4e236248",
+              "bytes": 4486,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/ninja-dispatch/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        }
+      ],
+      "copy_action": "retain_legacy_for_rollback; native precedence selects current source; do not delete without reference audit",
+      "source_config_sha256": "62e3fecb15da46b008bb7216fe2e2f505c4f61da3f79596aa49a2012624d1b39"
+    },
+    {
+      "agent_id": "inspector",
+      "role": "质量审查",
+      "before_filter": [
+        "alphastar-conservative-offline",
+        "alphastar-contract-policy",
+        "alphastar-data-curriculum",
+        "alphastar-human-prior",
+        "alphastar-pfsp-curriculum",
+        "alphastar-robust-evaluation",
+        "alphastar-role-league",
+        "alphastar-split-off-policy",
+        "browser-automation",
+        "coding-agent",
+        "diagram-maker",
+        "feishu-doc",
+        "feishu-drive",
+        "finance-reviewer",
+        "gh-issues",
+        "github",
+        "healthcheck",
+        "ninja-dispatch",
+        "obsidian",
+        "session-logs",
+        "skill-creator",
+        "spike",
+        "tmux"
+      ],
+      "proposed_filter": [
+        "alphastar-conservative-offline",
+        "alphastar-contract-policy",
+        "alphastar-data-curriculum",
+        "alphastar-human-prior",
+        "alphastar-pfsp-curriculum",
+        "alphastar-robust-evaluation",
+        "alphastar-role-league",
+        "alphastar-split-off-policy",
+        "browser-automation",
+        "coding-agent",
+        "diagram-maker",
+        "feishu-doc",
+        "feishu-drive",
+        "finance-reviewer",
+        "gh-issues",
+        "github",
+        "healthcheck",
+        "ninja-dispatch",
+        "obsidian",
+        "session-logs",
+        "skill-creator",
+        "spike",
+        "tmux"
+      ],
+      "permission_change": false,
+      "rollback_filter": [
+        "alphastar-conservative-offline",
+        "alphastar-contract-policy",
+        "alphastar-data-curriculum",
+        "alphastar-human-prior",
+        "alphastar-pfsp-curriculum",
+        "alphastar-robust-evaluation",
+        "alphastar-role-league",
+        "alphastar-split-off-policy",
+        "browser-automation",
+        "coding-agent",
+        "diagram-maker",
+        "feishu-doc",
+        "feishu-drive",
+        "finance-reviewer",
+        "gh-issues",
+        "github",
+        "healthcheck",
+        "ninja-dispatch",
+        "obsidian",
+        "session-logs",
+        "skill-creator",
+        "spike",
+        "tmux"
+      ],
+      "alpha_star_review": [
+        {
+          "name": "alphastar-conservative-offline",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-contract-policy",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-data-curriculum",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-human-prior",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-pfsp-curriculum",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-robust-evaluation",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-role-league",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-split-off-policy",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        }
+      ],
+      "unavailable_declarations": [
+        {
+          "name": "browser-automation",
+          "reasons": [
+            "not_discovered"
+          ],
+          "action": "review_skill_vs_native_tool_mapping_no_automatic_install"
+        },
+        {
+          "name": "coding-agent",
+          "reasons": [
+            "globally_disabled",
+            "missing_config:skills.entries.coding-agent.enabled"
+          ],
+          "action": "keep_disabled"
+        },
+        {
+          "name": "obsidian",
+          "reasons": [
+            "globally_disabled",
+            "missing_bins:obsidian"
+          ],
+          "action": "keep_disabled"
+        }
+      ],
+      "copy_review": [
+        {
+          "name": "codex-delegate",
+          "sources": [
+            {
+              "name": "codex-delegate",
+              "path": "/Users/apple/.openclaw/skills/codex-delegate/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "35e6dafb483ff00a029e83538b58649b3de148e30c47d02e6a270d26f038ac5f",
+              "bytes": 4409,
+              "version": "1.0.0",
+              "resolved_path": "/Users/apple/.openclaw/skills/codex-delegate/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "codex-delegate",
+              "path": "/Users/apple/.openclaw/workspace/skills/codex-delegate/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "35e6dafb483ff00a029e83538b58649b3de148e30c47d02e6a270d26f038ac5f",
+              "bytes": 4409,
+              "version": "1.0.0",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/codex-delegate/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        },
+        {
+          "name": "command-center",
+          "sources": [
+            {
+              "name": "command-center",
+              "path": "/Users/apple/.openclaw/skills/command-center/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "0b9fdec5aaf0deaf6a27da5f10437f142d798b2e929e75dd4a33e0c40ad4e6f3",
+              "bytes": 4759,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/skills/command-center/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "command-center",
+              "path": "/Users/apple/.openclaw/workspace/skills/command-center/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "0b9fdec5aaf0deaf6a27da5f10437f142d798b2e929e75dd4a33e0c40ad4e6f3",
+              "bytes": 4759,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/command-center/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        },
+        {
+          "name": "ninja-dispatch",
+          "sources": [
+            {
+              "name": "ninja-dispatch",
+              "path": "/Users/apple/.openclaw/skills/ninja-dispatch/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "af08f55c56a65e6e977492d93f5b315ad845801c149e8b24f776febd4e236248",
+              "bytes": 4486,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/skills/ninja-dispatch/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "ninja-dispatch",
+              "path": "/Users/apple/.openclaw/workspace/skills/ninja-dispatch/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "af08f55c56a65e6e977492d93f5b315ad845801c149e8b24f776febd4e236248",
+              "bytes": 4486,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/ninja-dispatch/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        }
+      ],
+      "copy_action": "retain_legacy_for_rollback; native precedence selects current source; do not delete without reference audit",
+      "source_config_sha256": "62e3fecb15da46b008bb7216fe2e2f505c4f61da3f79596aa49a2012624d1b39"
+    },
+    {
+      "agent_id": "ironhide",
+      "role": "one-sim项目管理",
+      "before_filter": [
+        "tmux",
+        "healthcheck",
+        "node-connect",
+        "session-logs",
+        "diagram-maker",
+        "github",
+        "spike",
+        "python-debugpy",
+        "node-inspect-debugger",
+        "feishu-doc",
+        "feishu-drive",
+        "skill-creator",
+        "ninja-dispatch",
+        "codex-delegate",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation",
+        "obsidian"
+      ],
+      "proposed_filter": [
+        "tmux",
+        "healthcheck",
+        "node-connect",
+        "session-logs",
+        "diagram-maker",
+        "github",
+        "spike",
+        "python-debugpy",
+        "node-inspect-debugger",
+        "feishu-doc",
+        "feishu-drive",
+        "skill-creator",
+        "ninja-dispatch",
+        "codex-delegate",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation",
+        "obsidian"
+      ],
+      "permission_change": false,
+      "rollback_filter": [
+        "tmux",
+        "healthcheck",
+        "node-connect",
+        "session-logs",
+        "diagram-maker",
+        "github",
+        "spike",
+        "python-debugpy",
+        "node-inspect-debugger",
+        "feishu-doc",
+        "feishu-drive",
+        "skill-creator",
+        "ninja-dispatch",
+        "codex-delegate",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation",
+        "obsidian"
+      ],
+      "alpha_star_review": [
+        {
+          "name": "alphastar-conservative-offline",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-contract-policy",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-data-curriculum",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-human-prior",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-pfsp-curriculum",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-robust-evaluation",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-role-league",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-split-off-policy",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        }
+      ],
+      "unavailable_declarations": [
+        {
+          "name": "obsidian",
+          "reasons": [
+            "globally_disabled",
+            "missing_bins:obsidian"
+          ],
+          "action": "keep_disabled"
+        }
+      ],
+      "copy_review": [
+        {
+          "name": "codex-delegate",
+          "sources": [
+            {
+              "name": "codex-delegate",
+              "path": "/Users/apple/.openclaw/skills/codex-delegate/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "35e6dafb483ff00a029e83538b58649b3de148e30c47d02e6a270d26f038ac5f",
+              "bytes": 4409,
+              "version": "1.0.0",
+              "resolved_path": "/Users/apple/.openclaw/skills/codex-delegate/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "codex-delegate",
+              "path": "/Users/apple/.openclaw/workspace/agents/ironhide/workspace/skills/codex-delegate/SKILL.md",
+              "source": "openclaw-workspace",
+              "active_root": true,
+              "sha256": "35e6dafb483ff00a029e83538b58649b3de148e30c47d02e6a270d26f038ac5f",
+              "bytes": 4409,
+              "version": "1.0.0",
+              "resolved_path": "/Users/apple/.openclaw/workspace/agents/ironhide/workspace/skills/codex-delegate/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "codex-delegate",
+              "path": "/Users/apple/.openclaw/workspace/skills/codex-delegate/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "35e6dafb483ff00a029e83538b58649b3de148e30c47d02e6a270d26f038ac5f",
+              "bytes": 4409,
+              "version": "1.0.0",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/codex-delegate/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        },
+        {
+          "name": "command-center",
+          "sources": [
+            {
+              "name": "command-center",
+              "path": "/Users/apple/.openclaw/skills/command-center/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "0b9fdec5aaf0deaf6a27da5f10437f142d798b2e929e75dd4a33e0c40ad4e6f3",
+              "bytes": 4759,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/skills/command-center/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "command-center",
+              "path": "/Users/apple/.openclaw/workspace/skills/command-center/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "0b9fdec5aaf0deaf6a27da5f10437f142d798b2e929e75dd4a33e0c40ad4e6f3",
+              "bytes": 4759,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/command-center/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        },
+        {
+          "name": "ninja-dispatch",
+          "sources": [
+            {
+              "name": "ninja-dispatch",
+              "path": "/Users/apple/.openclaw/skills/ninja-dispatch/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "af08f55c56a65e6e977492d93f5b315ad845801c149e8b24f776febd4e236248",
+              "bytes": 4486,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/skills/ninja-dispatch/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "ninja-dispatch",
+              "path": "/Users/apple/.openclaw/workspace/skills/ninja-dispatch/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "af08f55c56a65e6e977492d93f5b315ad845801c149e8b24f776febd4e236248",
+              "bytes": 4486,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/ninja-dispatch/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        }
+      ],
+      "copy_action": "retain_legacy_for_rollback; native precedence selects current source; do not delete without reference audit",
+      "source_config_sha256": "62e3fecb15da46b008bb7216fe2e2f505c4f61da3f79596aa49a2012624d1b39"
+    },
+    {
+      "agent_id": "jazz",
+      "role": "专业业务",
+      "before_filter": [
+        "feishu-doc",
+        "feishu-drive",
+        "feishu-wiki",
+        "feishu-bitable",
+        "feishu-chat",
+        "feishu-app_scopes",
+        "web_search",
+        "web_fetch",
+        "pdf",
+        "memory",
+        "browser",
+        "image",
+        "image_generate",
+        "session-logs",
+        "ninja-dispatch",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation",
+        "obsidian"
+      ],
+      "proposed_filter": [
+        "feishu-doc",
+        "feishu-drive",
+        "feishu-wiki",
+        "feishu-bitable",
+        "feishu-chat",
+        "feishu-app_scopes",
+        "web_search",
+        "web_fetch",
+        "pdf",
+        "memory",
+        "browser",
+        "image",
+        "image_generate",
+        "session-logs",
+        "ninja-dispatch",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation",
+        "obsidian"
+      ],
+      "permission_change": false,
+      "rollback_filter": [
+        "feishu-doc",
+        "feishu-drive",
+        "feishu-wiki",
+        "feishu-bitable",
+        "feishu-chat",
+        "feishu-app_scopes",
+        "web_search",
+        "web_fetch",
+        "pdf",
+        "memory",
+        "browser",
+        "image",
+        "image_generate",
+        "session-logs",
+        "ninja-dispatch",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation",
+        "obsidian"
+      ],
+      "alpha_star_review": [
+        {
+          "name": "alphastar-conservative-offline",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-contract-policy",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-data-curriculum",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-human-prior",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-pfsp-curriculum",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-robust-evaluation",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-role-league",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-split-off-policy",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        }
+      ],
+      "unavailable_declarations": [
+        {
+          "name": "browser",
+          "reasons": [
+            "not_discovered"
+          ],
+          "action": "review_skill_vs_native_tool_mapping_no_automatic_install"
+        },
+        {
+          "name": "feishu-app_scopes",
+          "reasons": [
+            "not_discovered"
+          ],
+          "action": "review_skill_vs_native_tool_mapping_no_automatic_install"
+        },
+        {
+          "name": "feishu-bitable",
+          "reasons": [
+            "not_discovered"
+          ],
+          "action": "review_skill_vs_native_tool_mapping_no_automatic_install"
+        },
+        {
+          "name": "feishu-chat",
+          "reasons": [
+            "not_discovered"
+          ],
+          "action": "review_skill_vs_native_tool_mapping_no_automatic_install"
+        },
+        {
+          "name": "image",
+          "reasons": [
+            "not_discovered"
+          ],
+          "action": "review_skill_vs_native_tool_mapping_no_automatic_install"
+        },
+        {
+          "name": "image_generate",
+          "reasons": [
+            "not_discovered"
+          ],
+          "action": "review_skill_vs_native_tool_mapping_no_automatic_install"
+        },
+        {
+          "name": "memory",
+          "reasons": [
+            "not_discovered"
+          ],
+          "action": "review_skill_vs_native_tool_mapping_no_automatic_install"
+        },
+        {
+          "name": "obsidian",
+          "reasons": [
+            "globally_disabled",
+            "missing_bins:obsidian"
+          ],
+          "action": "keep_disabled"
+        },
+        {
+          "name": "pdf",
+          "reasons": [
+            "not_discovered"
+          ],
+          "action": "review_skill_vs_native_tool_mapping_no_automatic_install"
+        },
+        {
+          "name": "web_fetch",
+          "reasons": [
+            "not_discovered"
+          ],
+          "action": "review_skill_vs_native_tool_mapping_no_automatic_install"
+        },
+        {
+          "name": "web_search",
+          "reasons": [
+            "not_discovered"
+          ],
+          "action": "review_skill_vs_native_tool_mapping_no_automatic_install"
+        }
+      ],
+      "copy_review": [
+        {
+          "name": "codex-delegate",
+          "sources": [
+            {
+              "name": "codex-delegate",
+              "path": "/Users/apple/.openclaw/skills/codex-delegate/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "35e6dafb483ff00a029e83538b58649b3de148e30c47d02e6a270d26f038ac5f",
+              "bytes": 4409,
+              "version": "1.0.0",
+              "resolved_path": "/Users/apple/.openclaw/skills/codex-delegate/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "codex-delegate",
+              "path": "/Users/apple/.openclaw/workspace/skills/codex-delegate/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "35e6dafb483ff00a029e83538b58649b3de148e30c47d02e6a270d26f038ac5f",
+              "bytes": 4409,
+              "version": "1.0.0",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/codex-delegate/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        },
+        {
+          "name": "command-center",
+          "sources": [
+            {
+              "name": "command-center",
+              "path": "/Users/apple/.openclaw/skills/command-center/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "0b9fdec5aaf0deaf6a27da5f10437f142d798b2e929e75dd4a33e0c40ad4e6f3",
+              "bytes": 4759,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/skills/command-center/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "command-center",
+              "path": "/Users/apple/.openclaw/workspace/skills/command-center/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "0b9fdec5aaf0deaf6a27da5f10437f142d798b2e929e75dd4a33e0c40ad4e6f3",
+              "bytes": 4759,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/command-center/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        },
+        {
+          "name": "ninja-dispatch",
+          "sources": [
+            {
+              "name": "ninja-dispatch",
+              "path": "/Users/apple/.openclaw/skills/ninja-dispatch/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "af08f55c56a65e6e977492d93f5b315ad845801c149e8b24f776febd4e236248",
+              "bytes": 4486,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/skills/ninja-dispatch/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "ninja-dispatch",
+              "path": "/Users/apple/.openclaw/workspace/skills/ninja-dispatch/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "af08f55c56a65e6e977492d93f5b315ad845801c149e8b24f776febd4e236248",
+              "bytes": 4486,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/ninja-dispatch/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        }
+      ],
+      "copy_action": "retain_legacy_for_rollback; native precedence selects current source; do not delete without reference audit",
+      "source_config_sha256": "62e3fecb15da46b008bb7216fe2e2f505c4f61da3f79596aa49a2012624d1b39"
+    },
+    {
+      "agent_id": "leonardo",
+      "role": "开发架构",
+      "before_filter": [
+        "github",
+        "gh-issues",
+        "coding-agent",
+        "codex-delegate",
+        "spike",
+        "skill-creator",
+        "python-debugpy",
+        "node-inspect-debugger",
+        "tmux",
+        "diagram-maker",
+        "browser-automation",
+        "canvas",
+        "feishu-doc",
+        "ninja-dispatch",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation",
+        "obsidian"
+      ],
+      "proposed_filter": [
+        "github",
+        "gh-issues",
+        "coding-agent",
+        "codex-delegate",
+        "spike",
+        "skill-creator",
+        "python-debugpy",
+        "node-inspect-debugger",
+        "tmux",
+        "diagram-maker",
+        "browser-automation",
+        "canvas",
+        "feishu-doc",
+        "ninja-dispatch",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation",
+        "obsidian"
+      ],
+      "permission_change": false,
+      "rollback_filter": [
+        "github",
+        "gh-issues",
+        "coding-agent",
+        "codex-delegate",
+        "spike",
+        "skill-creator",
+        "python-debugpy",
+        "node-inspect-debugger",
+        "tmux",
+        "diagram-maker",
+        "browser-automation",
+        "canvas",
+        "feishu-doc",
+        "ninja-dispatch",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation",
+        "obsidian"
+      ],
+      "alpha_star_review": [
+        {
+          "name": "alphastar-conservative-offline",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-contract-policy",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-data-curriculum",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-human-prior",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-pfsp-curriculum",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-robust-evaluation",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-role-league",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-split-off-policy",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        }
+      ],
+      "unavailable_declarations": [
+        {
+          "name": "browser-automation",
+          "reasons": [
+            "not_discovered"
+          ],
+          "action": "review_skill_vs_native_tool_mapping_no_automatic_install"
+        },
+        {
+          "name": "canvas",
+          "reasons": [
+            "not_discovered"
+          ],
+          "action": "review_skill_vs_native_tool_mapping_no_automatic_install"
+        },
+        {
+          "name": "coding-agent",
+          "reasons": [
+            "globally_disabled",
+            "missing_config:skills.entries.coding-agent.enabled"
+          ],
+          "action": "keep_disabled"
+        },
+        {
+          "name": "obsidian",
+          "reasons": [
+            "globally_disabled",
+            "missing_bins:obsidian"
+          ],
+          "action": "keep_disabled"
+        }
+      ],
+      "copy_review": [
+        {
+          "name": "codex-delegate",
+          "sources": [
+            {
+              "name": "codex-delegate",
+              "path": "/Users/apple/.openclaw/skills/codex-delegate/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "35e6dafb483ff00a029e83538b58649b3de148e30c47d02e6a270d26f038ac5f",
+              "bytes": 4409,
+              "version": "1.0.0",
+              "resolved_path": "/Users/apple/.openclaw/skills/codex-delegate/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "codex-delegate",
+              "path": "/Users/apple/.openclaw/workspace/skills/codex-delegate/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "35e6dafb483ff00a029e83538b58649b3de148e30c47d02e6a270d26f038ac5f",
+              "bytes": 4409,
+              "version": "1.0.0",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/codex-delegate/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        },
+        {
+          "name": "command-center",
+          "sources": [
+            {
+              "name": "command-center",
+              "path": "/Users/apple/.openclaw/skills/command-center/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "0b9fdec5aaf0deaf6a27da5f10437f142d798b2e929e75dd4a33e0c40ad4e6f3",
+              "bytes": 4759,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/skills/command-center/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "command-center",
+              "path": "/Users/apple/.openclaw/workspace/skills/command-center/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "0b9fdec5aaf0deaf6a27da5f10437f142d798b2e929e75dd4a33e0c40ad4e6f3",
+              "bytes": 4759,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/command-center/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        },
+        {
+          "name": "ninja-dispatch",
+          "sources": [
+            {
+              "name": "ninja-dispatch",
+              "path": "/Users/apple/.openclaw/skills/ninja-dispatch/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "af08f55c56a65e6e977492d93f5b315ad845801c149e8b24f776febd4e236248",
+              "bytes": 4486,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/skills/ninja-dispatch/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "ninja-dispatch",
+              "path": "/Users/apple/.openclaw/workspace/skills/ninja-dispatch/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "af08f55c56a65e6e977492d93f5b315ad845801c149e8b24f776febd4e236248",
+              "bytes": 4486,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/ninja-dispatch/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        }
+      ],
+      "copy_action": "retain_legacy_for_rollback; native precedence selects current source; do not delete without reference audit",
+      "source_config_sha256": "62e3fecb15da46b008bb7216fe2e2f505c4f61da3f79596aa49a2012624d1b39"
+    },
+    {
+      "agent_id": "main",
+      "role": "系统入口",
+      "before_filter": [
+        "feishu-doc",
+        "feishu-drive",
+        "feishu-wiki",
+        "feishu-perm",
+        "summarize",
+        "weather",
+        "apple-notes",
+        "apple-reminders",
+        "things-mac",
+        "imsg",
+        "goplaces",
+        "browser-automation",
+        "canvas",
+        "diagram-maker",
+        "skill-creator",
+        "github",
+        "healthcheck",
+        "session-logs",
+        "tmux",
+        "spike",
+        "nano-pdf",
+        "peekaboo",
+        "obsidian",
+        "ninja-dispatch",
+        "codex-delegate",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation"
+      ],
+      "proposed_filter": [
+        "feishu-doc",
+        "feishu-drive",
+        "feishu-wiki",
+        "feishu-perm",
+        "summarize",
+        "weather",
+        "apple-notes",
+        "apple-reminders",
+        "things-mac",
+        "imsg",
+        "goplaces",
+        "browser-automation",
+        "canvas",
+        "diagram-maker",
+        "skill-creator",
+        "github",
+        "healthcheck",
+        "session-logs",
+        "tmux",
+        "spike",
+        "nano-pdf",
+        "peekaboo",
+        "obsidian",
+        "ninja-dispatch",
+        "codex-delegate",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation"
+      ],
+      "permission_change": false,
+      "rollback_filter": [
+        "feishu-doc",
+        "feishu-drive",
+        "feishu-wiki",
+        "feishu-perm",
+        "summarize",
+        "weather",
+        "apple-notes",
+        "apple-reminders",
+        "things-mac",
+        "imsg",
+        "goplaces",
+        "browser-automation",
+        "canvas",
+        "diagram-maker",
+        "skill-creator",
+        "github",
+        "healthcheck",
+        "session-logs",
+        "tmux",
+        "spike",
+        "nano-pdf",
+        "peekaboo",
+        "obsidian",
+        "ninja-dispatch",
+        "codex-delegate",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation"
+      ],
+      "alpha_star_review": [
+        {
+          "name": "alphastar-conservative-offline",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-contract-policy",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-data-curriculum",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-human-prior",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-pfsp-curriculum",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-robust-evaluation",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-role-league",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-split-off-policy",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        }
+      ],
+      "unavailable_declarations": [
+        {
+          "name": "browser-automation",
+          "reasons": [
+            "not_discovered"
+          ],
+          "action": "review_skill_vs_native_tool_mapping_no_automatic_install"
+        },
+        {
+          "name": "canvas",
+          "reasons": [
+            "not_discovered"
+          ],
+          "action": "review_skill_vs_native_tool_mapping_no_automatic_install"
+        },
+        {
+          "name": "goplaces",
+          "reasons": [
+            "globally_disabled",
+            "missing_bins:goplaces",
+            "missing_env:GOOGLE_PLACES_API_KEY"
+          ],
+          "action": "keep_disabled"
+        },
+        {
+          "name": "imsg",
+          "reasons": [
+            "not_discovered",
+            "globally_disabled"
+          ],
+          "action": "keep_disabled"
+        },
+        {
+          "name": "nano-pdf",
+          "reasons": [
+            "globally_disabled",
+            "missing_bins:nano-pdf"
+          ],
+          "action": "keep_disabled"
+        },
+        {
+          "name": "obsidian",
+          "reasons": [
+            "globally_disabled",
+            "missing_bins:obsidian"
+          ],
+          "action": "keep_disabled"
+        },
+        {
+          "name": "peekaboo",
+          "reasons": [
+            "globally_disabled",
+            "missing_bins:peekaboo"
+          ],
+          "action": "keep_disabled"
+        },
+        {
+          "name": "summarize",
+          "reasons": [
+            "globally_disabled",
+            "missing_bins:summarize"
+          ],
+          "action": "keep_disabled"
+        },
+        {
+          "name": "things-mac",
+          "reasons": [
+            "globally_disabled",
+            "missing_bins:things"
+          ],
+          "action": "keep_disabled"
+        }
+      ],
+      "copy_review": [
+        {
+          "name": "codex-delegate",
+          "sources": [
+            {
+              "name": "codex-delegate",
+              "path": "/Users/apple/.openclaw/skills/codex-delegate/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "35e6dafb483ff00a029e83538b58649b3de148e30c47d02e6a270d26f038ac5f",
+              "bytes": 4409,
+              "version": "1.0.0",
+              "resolved_path": "/Users/apple/.openclaw/skills/codex-delegate/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "codex-delegate",
+              "path": "/Users/apple/.openclaw/workspace/skills/codex-delegate/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "35e6dafb483ff00a029e83538b58649b3de148e30c47d02e6a270d26f038ac5f",
+              "bytes": 4409,
+              "version": "1.0.0",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/codex-delegate/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        },
+        {
+          "name": "command-center",
+          "sources": [
+            {
+              "name": "command-center",
+              "path": "/Users/apple/.openclaw/skills/command-center/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "0b9fdec5aaf0deaf6a27da5f10437f142d798b2e929e75dd4a33e0c40ad4e6f3",
+              "bytes": 4759,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/skills/command-center/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "command-center",
+              "path": "/Users/apple/.openclaw/workspace/skills/command-center/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "0b9fdec5aaf0deaf6a27da5f10437f142d798b2e929e75dd4a33e0c40ad4e6f3",
+              "bytes": 4759,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/command-center/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        },
+        {
+          "name": "ninja-dispatch",
+          "sources": [
+            {
+              "name": "ninja-dispatch",
+              "path": "/Users/apple/.openclaw/skills/ninja-dispatch/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "af08f55c56a65e6e977492d93f5b315ad845801c149e8b24f776febd4e236248",
+              "bytes": 4486,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/skills/ninja-dispatch/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "ninja-dispatch",
+              "path": "/Users/apple/.openclaw/workspace/skills/ninja-dispatch/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "af08f55c56a65e6e977492d93f5b315ad845801c149e8b24f776febd4e236248",
+              "bytes": 4486,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/ninja-dispatch/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        }
+      ],
+      "copy_action": "retain_legacy_for_rollback; native precedence selects current source; do not delete without reference audit",
+      "source_config_sha256": "62e3fecb15da46b008bb7216fe2e2f505c4f61da3f79596aa49a2012624d1b39"
+    },
+    {
+      "agent_id": "michelangelo",
+      "role": "测试验收",
+      "before_filter": [
+        "github",
+        "gh-issues",
+        "coding-agent",
+        "codex-delegate",
+        "spike",
+        "browser-automation",
+        "feishu-doc",
+        "tmux",
+        "ninja-dispatch",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation",
+        "obsidian"
+      ],
+      "proposed_filter": [
+        "github",
+        "gh-issues",
+        "coding-agent",
+        "codex-delegate",
+        "spike",
+        "browser-automation",
+        "feishu-doc",
+        "tmux",
+        "ninja-dispatch",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation",
+        "obsidian"
+      ],
+      "permission_change": false,
+      "rollback_filter": [
+        "github",
+        "gh-issues",
+        "coding-agent",
+        "codex-delegate",
+        "spike",
+        "browser-automation",
+        "feishu-doc",
+        "tmux",
+        "ninja-dispatch",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation",
+        "obsidian"
+      ],
+      "alpha_star_review": [
+        {
+          "name": "alphastar-conservative-offline",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-contract-policy",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-data-curriculum",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-human-prior",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-pfsp-curriculum",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-robust-evaluation",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-role-league",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-split-off-policy",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        }
+      ],
+      "unavailable_declarations": [
+        {
+          "name": "browser-automation",
+          "reasons": [
+            "not_discovered"
+          ],
+          "action": "review_skill_vs_native_tool_mapping_no_automatic_install"
+        },
+        {
+          "name": "coding-agent",
+          "reasons": [
+            "globally_disabled",
+            "missing_config:skills.entries.coding-agent.enabled"
+          ],
+          "action": "keep_disabled"
+        },
+        {
+          "name": "obsidian",
+          "reasons": [
+            "globally_disabled",
+            "missing_bins:obsidian"
+          ],
+          "action": "keep_disabled"
+        }
+      ],
+      "copy_review": [
+        {
+          "name": "codex-delegate",
+          "sources": [
+            {
+              "name": "codex-delegate",
+              "path": "/Users/apple/.openclaw/skills/codex-delegate/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "35e6dafb483ff00a029e83538b58649b3de148e30c47d02e6a270d26f038ac5f",
+              "bytes": 4409,
+              "version": "1.0.0",
+              "resolved_path": "/Users/apple/.openclaw/skills/codex-delegate/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "codex-delegate",
+              "path": "/Users/apple/.openclaw/workspace/skills/codex-delegate/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "35e6dafb483ff00a029e83538b58649b3de148e30c47d02e6a270d26f038ac5f",
+              "bytes": 4409,
+              "version": "1.0.0",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/codex-delegate/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        },
+        {
+          "name": "command-center",
+          "sources": [
+            {
+              "name": "command-center",
+              "path": "/Users/apple/.openclaw/skills/command-center/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "0b9fdec5aaf0deaf6a27da5f10437f142d798b2e929e75dd4a33e0c40ad4e6f3",
+              "bytes": 4759,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/skills/command-center/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "command-center",
+              "path": "/Users/apple/.openclaw/workspace/skills/command-center/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "0b9fdec5aaf0deaf6a27da5f10437f142d798b2e929e75dd4a33e0c40ad4e6f3",
+              "bytes": 4759,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/command-center/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        },
+        {
+          "name": "ninja-dispatch",
+          "sources": [
+            {
+              "name": "ninja-dispatch",
+              "path": "/Users/apple/.openclaw/skills/ninja-dispatch/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "af08f55c56a65e6e977492d93f5b315ad845801c149e8b24f776febd4e236248",
+              "bytes": 4486,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/skills/ninja-dispatch/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "ninja-dispatch",
+              "path": "/Users/apple/.openclaw/workspace/skills/ninja-dispatch/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "af08f55c56a65e6e977492d93f5b315ad845801c149e8b24f776febd4e236248",
+              "bytes": 4486,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/ninja-dispatch/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        }
+      ],
+      "copy_action": "retain_legacy_for_rollback; native precedence selects current source; do not delete without reference audit",
+      "source_config_sha256": "62e3fecb15da46b008bb7216fe2e2f505c4f61da3f79596aa49a2012624d1b39"
+    },
+    {
+      "agent_id": "optimus",
+      "role": "任务规划协调",
+      "before_filter": [
+        "github",
+        "gh-issues",
+        "session-logs",
+        "skill-creator",
+        "feishu-doc",
+        "feishu-drive",
+        "feishu-wiki",
+        "summarize",
+        "diagram-maker",
+        "healthcheck",
+        "node-connect",
+        "tmux",
+        "spike",
+        "coding-agent",
+        "taskflow",
+        "ninja-dispatch",
+        "command-center",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation",
+        "obsidian",
+        "memory-context"
+      ],
+      "proposed_filter": [
+        "github",
+        "gh-issues",
+        "session-logs",
+        "skill-creator",
+        "feishu-doc",
+        "feishu-drive",
+        "feishu-wiki",
+        "summarize",
+        "diagram-maker",
+        "healthcheck",
+        "node-connect",
+        "tmux",
+        "spike",
+        "coding-agent",
+        "taskflow",
+        "ninja-dispatch",
+        "command-center",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation",
+        "obsidian",
+        "memory-context"
+      ],
+      "permission_change": false,
+      "rollback_filter": [
+        "github",
+        "gh-issues",
+        "session-logs",
+        "skill-creator",
+        "feishu-doc",
+        "feishu-drive",
+        "feishu-wiki",
+        "summarize",
+        "diagram-maker",
+        "healthcheck",
+        "node-connect",
+        "tmux",
+        "spike",
+        "coding-agent",
+        "taskflow",
+        "ninja-dispatch",
+        "command-center",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation",
+        "obsidian",
+        "memory-context"
+      ],
+      "alpha_star_review": [
+        {
+          "name": "alphastar-conservative-offline",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-contract-policy",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-data-curriculum",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-human-prior",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-pfsp-curriculum",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-robust-evaluation",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-role-league",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-split-off-policy",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        }
+      ],
+      "unavailable_declarations": [
+        {
+          "name": "coding-agent",
+          "reasons": [
+            "globally_disabled",
+            "missing_config:skills.entries.coding-agent.enabled"
+          ],
+          "action": "keep_disabled"
+        },
+        {
+          "name": "obsidian",
+          "reasons": [
+            "globally_disabled",
+            "missing_bins:obsidian"
+          ],
+          "action": "keep_disabled"
+        },
+        {
+          "name": "summarize",
+          "reasons": [
+            "globally_disabled",
+            "missing_bins:summarize"
+          ],
+          "action": "keep_disabled"
+        }
+      ],
+      "copy_review": [
+        {
+          "name": "codex-delegate",
+          "sources": [
+            {
+              "name": "codex-delegate",
+              "path": "/Users/apple/.openclaw/skills/codex-delegate/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "35e6dafb483ff00a029e83538b58649b3de148e30c47d02e6a270d26f038ac5f",
+              "bytes": 4409,
+              "version": "1.0.0",
+              "resolved_path": "/Users/apple/.openclaw/skills/codex-delegate/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "codex-delegate",
+              "path": "/Users/apple/.openclaw/workspace/skills/codex-delegate/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "35e6dafb483ff00a029e83538b58649b3de148e30c47d02e6a270d26f038ac5f",
+              "bytes": 4409,
+              "version": "1.0.0",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/codex-delegate/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        },
+        {
+          "name": "command-center",
+          "sources": [
+            {
+              "name": "command-center",
+              "path": "/Users/apple/.openclaw/skills/command-center/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "0b9fdec5aaf0deaf6a27da5f10437f142d798b2e929e75dd4a33e0c40ad4e6f3",
+              "bytes": 4759,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/skills/command-center/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "command-center",
+              "path": "/Users/apple/.openclaw/workspace/agents/optimus/workspace/skills/command-center/SKILL.md",
+              "source": "openclaw-workspace",
+              "active_root": true,
+              "sha256": "0b9fdec5aaf0deaf6a27da5f10437f142d798b2e929e75dd4a33e0c40ad4e6f3",
+              "bytes": 4759,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/workspace/agents/optimus/workspace/skills/command-center/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "command-center",
+              "path": "/Users/apple/.openclaw/workspace/skills/command-center/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "0b9fdec5aaf0deaf6a27da5f10437f142d798b2e929e75dd4a33e0c40ad4e6f3",
+              "bytes": 4759,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/command-center/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        },
+        {
+          "name": "ninja-dispatch",
+          "sources": [
+            {
+              "name": "ninja-dispatch",
+              "path": "/Users/apple/.openclaw/skills/ninja-dispatch/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "af08f55c56a65e6e977492d93f5b315ad845801c149e8b24f776febd4e236248",
+              "bytes": 4486,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/skills/ninja-dispatch/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "ninja-dispatch",
+              "path": "/Users/apple/.openclaw/workspace/skills/ninja-dispatch/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "af08f55c56a65e6e977492d93f5b315ad845801c149e8b24f776febd4e236248",
+              "bytes": 4486,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/ninja-dispatch/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        }
+      ],
+      "copy_action": "retain_legacy_for_rollback; native precedence selects current source; do not delete without reference audit",
+      "source_config_sha256": "62e3fecb15da46b008bb7216fe2e2f505c4f61da3f79596aa49a2012624d1b39"
+    },
+    {
+      "agent_id": "perceptor",
+      "role": "资料与业务",
+      "before_filter": [
+        "blogwatcher",
+        "weather",
+        "summarize",
+        "feishu-doc",
+        "github",
+        "goplaces",
+        "diagram-maker",
+        "skill-creator",
+        "session-logs",
+        "nano-pdf",
+        "ninja-dispatch",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation",
+        "obsidian",
+        "reimbursement-ledger"
+      ],
+      "proposed_filter": [
+        "blogwatcher",
+        "weather",
+        "summarize",
+        "feishu-doc",
+        "github",
+        "goplaces",
+        "diagram-maker",
+        "skill-creator",
+        "session-logs",
+        "nano-pdf",
+        "ninja-dispatch",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation",
+        "obsidian",
+        "reimbursement-ledger"
+      ],
+      "permission_change": false,
+      "rollback_filter": [
+        "blogwatcher",
+        "weather",
+        "summarize",
+        "feishu-doc",
+        "github",
+        "goplaces",
+        "diagram-maker",
+        "skill-creator",
+        "session-logs",
+        "nano-pdf",
+        "ninja-dispatch",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation",
+        "obsidian",
+        "reimbursement-ledger"
+      ],
+      "alpha_star_review": [
+        {
+          "name": "alphastar-conservative-offline",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-contract-policy",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-data-curriculum",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-human-prior",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-pfsp-curriculum",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-robust-evaluation",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-role-league",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-split-off-policy",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        }
+      ],
+      "unavailable_declarations": [
+        {
+          "name": "blogwatcher",
+          "reasons": [
+            "globally_disabled",
+            "missing_bins:blogwatcher"
+          ],
+          "action": "keep_disabled"
+        },
+        {
+          "name": "goplaces",
+          "reasons": [
+            "globally_disabled",
+            "missing_bins:goplaces",
+            "missing_env:GOOGLE_PLACES_API_KEY"
+          ],
+          "action": "keep_disabled"
+        },
+        {
+          "name": "nano-pdf",
+          "reasons": [
+            "globally_disabled",
+            "missing_bins:nano-pdf"
+          ],
+          "action": "keep_disabled"
+        },
+        {
+          "name": "obsidian",
+          "reasons": [
+            "globally_disabled",
+            "missing_bins:obsidian"
+          ],
+          "action": "keep_disabled"
+        },
+        {
+          "name": "summarize",
+          "reasons": [
+            "globally_disabled",
+            "missing_bins:summarize"
+          ],
+          "action": "keep_disabled"
+        }
+      ],
+      "copy_review": [
+        {
+          "name": "codex-delegate",
+          "sources": [
+            {
+              "name": "codex-delegate",
+              "path": "/Users/apple/.openclaw/skills/codex-delegate/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "35e6dafb483ff00a029e83538b58649b3de148e30c47d02e6a270d26f038ac5f",
+              "bytes": 4409,
+              "version": "1.0.0",
+              "resolved_path": "/Users/apple/.openclaw/skills/codex-delegate/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "codex-delegate",
+              "path": "/Users/apple/.openclaw/workspace/skills/codex-delegate/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "35e6dafb483ff00a029e83538b58649b3de148e30c47d02e6a270d26f038ac5f",
+              "bytes": 4409,
+              "version": "1.0.0",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/codex-delegate/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        },
+        {
+          "name": "command-center",
+          "sources": [
+            {
+              "name": "command-center",
+              "path": "/Users/apple/.openclaw/skills/command-center/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "0b9fdec5aaf0deaf6a27da5f10437f142d798b2e929e75dd4a33e0c40ad4e6f3",
+              "bytes": 4759,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/skills/command-center/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "command-center",
+              "path": "/Users/apple/.openclaw/workspace/skills/command-center/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "0b9fdec5aaf0deaf6a27da5f10437f142d798b2e929e75dd4a33e0c40ad4e6f3",
+              "bytes": 4759,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/command-center/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        },
+        {
+          "name": "ninja-dispatch",
+          "sources": [
+            {
+              "name": "ninja-dispatch",
+              "path": "/Users/apple/.openclaw/skills/ninja-dispatch/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "af08f55c56a65e6e977492d93f5b315ad845801c149e8b24f776febd4e236248",
+              "bytes": 4486,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/skills/ninja-dispatch/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "ninja-dispatch",
+              "path": "/Users/apple/.openclaw/workspace/skills/ninja-dispatch/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "af08f55c56a65e6e977492d93f5b315ad845801c149e8b24f776febd4e236248",
+              "bytes": 4486,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/ninja-dispatch/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        }
+      ],
+      "copy_action": "retain_legacy_for_rollback; native precedence selects current source; do not delete without reference audit",
+      "source_config_sha256": "62e3fecb15da46b008bb7216fe2e2f505c4f61da3f79596aa49a2012624d1b39"
+    },
+    {
+      "agent_id": "raphael",
+      "role": "后端开发",
+      "before_filter": [
+        "github",
+        "gh-issues",
+        "coding-agent",
+        "codex-delegate",
+        "spike",
+        "python-debugpy",
+        "node-inspect-debugger",
+        "tmux",
+        "feishu-doc",
+        "ninja-dispatch",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation",
+        "obsidian"
+      ],
+      "proposed_filter": [
+        "github",
+        "gh-issues",
+        "coding-agent",
+        "codex-delegate",
+        "spike",
+        "python-debugpy",
+        "node-inspect-debugger",
+        "tmux",
+        "feishu-doc",
+        "ninja-dispatch",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation",
+        "obsidian"
+      ],
+      "permission_change": false,
+      "rollback_filter": [
+        "github",
+        "gh-issues",
+        "coding-agent",
+        "codex-delegate",
+        "spike",
+        "python-debugpy",
+        "node-inspect-debugger",
+        "tmux",
+        "feishu-doc",
+        "ninja-dispatch",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation",
+        "obsidian"
+      ],
+      "alpha_star_review": [
+        {
+          "name": "alphastar-conservative-offline",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-contract-policy",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-data-curriculum",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-human-prior",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-pfsp-curriculum",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-robust-evaluation",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-role-league",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-split-off-policy",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        }
+      ],
+      "unavailable_declarations": [
+        {
+          "name": "coding-agent",
+          "reasons": [
+            "globally_disabled",
+            "missing_config:skills.entries.coding-agent.enabled"
+          ],
+          "action": "keep_disabled"
+        },
+        {
+          "name": "obsidian",
+          "reasons": [
+            "globally_disabled",
+            "missing_bins:obsidian"
+          ],
+          "action": "keep_disabled"
+        }
+      ],
+      "copy_review": [
+        {
+          "name": "codex-delegate",
+          "sources": [
+            {
+              "name": "codex-delegate",
+              "path": "/Users/apple/.openclaw/skills/codex-delegate/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "35e6dafb483ff00a029e83538b58649b3de148e30c47d02e6a270d26f038ac5f",
+              "bytes": 4409,
+              "version": "1.0.0",
+              "resolved_path": "/Users/apple/.openclaw/skills/codex-delegate/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "codex-delegate",
+              "path": "/Users/apple/.openclaw/workspace/skills/codex-delegate/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "35e6dafb483ff00a029e83538b58649b3de148e30c47d02e6a270d26f038ac5f",
+              "bytes": 4409,
+              "version": "1.0.0",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/codex-delegate/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        },
+        {
+          "name": "command-center",
+          "sources": [
+            {
+              "name": "command-center",
+              "path": "/Users/apple/.openclaw/skills/command-center/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "0b9fdec5aaf0deaf6a27da5f10437f142d798b2e929e75dd4a33e0c40ad4e6f3",
+              "bytes": 4759,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/skills/command-center/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "command-center",
+              "path": "/Users/apple/.openclaw/workspace/skills/command-center/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "0b9fdec5aaf0deaf6a27da5f10437f142d798b2e929e75dd4a33e0c40ad4e6f3",
+              "bytes": 4759,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/command-center/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        },
+        {
+          "name": "ninja-dispatch",
+          "sources": [
+            {
+              "name": "ninja-dispatch",
+              "path": "/Users/apple/.openclaw/skills/ninja-dispatch/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "af08f55c56a65e6e977492d93f5b315ad845801c149e8b24f776febd4e236248",
+              "bytes": 4486,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/skills/ninja-dispatch/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "ninja-dispatch",
+              "path": "/Users/apple/.openclaw/workspace/skills/ninja-dispatch/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "af08f55c56a65e6e977492d93f5b315ad845801c149e8b24f776febd4e236248",
+              "bytes": 4486,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/ninja-dispatch/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        }
+      ],
+      "copy_action": "retain_legacy_for_rollback; native precedence selects current source; do not delete without reference audit",
+      "source_config_sha256": "62e3fecb15da46b008bb7216fe2e2f505c4f61da3f79596aa49a2012624d1b39"
+    },
+    {
+      "agent_id": "ratchet",
+      "role": "知识维护",
+      "before_filter": [
+        "obsidian",
+        "feishu-doc",
+        "feishu-drive",
+        "feishu-wiki",
+        "feishu-perm",
+        "summarize",
+        "nano-pdf",
+        "skill-creator",
+        "github",
+        "session-logs",
+        "diagram-maker",
+        "tmux",
+        "ninja-dispatch",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation"
+      ],
+      "proposed_filter": [
+        "obsidian",
+        "feishu-doc",
+        "feishu-drive",
+        "feishu-wiki",
+        "feishu-perm",
+        "summarize",
+        "nano-pdf",
+        "skill-creator",
+        "github",
+        "session-logs",
+        "diagram-maker",
+        "tmux",
+        "ninja-dispatch",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation"
+      ],
+      "permission_change": false,
+      "rollback_filter": [
+        "obsidian",
+        "feishu-doc",
+        "feishu-drive",
+        "feishu-wiki",
+        "feishu-perm",
+        "summarize",
+        "nano-pdf",
+        "skill-creator",
+        "github",
+        "session-logs",
+        "diagram-maker",
+        "tmux",
+        "ninja-dispatch",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation"
+      ],
+      "alpha_star_review": [
+        {
+          "name": "alphastar-conservative-offline",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-contract-policy",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-data-curriculum",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-human-prior",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-pfsp-curriculum",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-robust-evaluation",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-role-league",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-split-off-policy",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        }
+      ],
+      "unavailable_declarations": [
+        {
+          "name": "nano-pdf",
+          "reasons": [
+            "globally_disabled",
+            "missing_bins:nano-pdf"
+          ],
+          "action": "keep_disabled"
+        },
+        {
+          "name": "obsidian",
+          "reasons": [
+            "globally_disabled",
+            "missing_bins:obsidian"
+          ],
+          "action": "keep_disabled"
+        },
+        {
+          "name": "summarize",
+          "reasons": [
+            "globally_disabled",
+            "missing_bins:summarize"
+          ],
+          "action": "keep_disabled"
+        }
+      ],
+      "copy_review": [
+        {
+          "name": "codex-delegate",
+          "sources": [
+            {
+              "name": "codex-delegate",
+              "path": "/Users/apple/.openclaw/skills/codex-delegate/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "35e6dafb483ff00a029e83538b58649b3de148e30c47d02e6a270d26f038ac5f",
+              "bytes": 4409,
+              "version": "1.0.0",
+              "resolved_path": "/Users/apple/.openclaw/skills/codex-delegate/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "codex-delegate",
+              "path": "/Users/apple/.openclaw/workspace/skills/codex-delegate/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "35e6dafb483ff00a029e83538b58649b3de148e30c47d02e6a270d26f038ac5f",
+              "bytes": 4409,
+              "version": "1.0.0",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/codex-delegate/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        },
+        {
+          "name": "command-center",
+          "sources": [
+            {
+              "name": "command-center",
+              "path": "/Users/apple/.openclaw/skills/command-center/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "0b9fdec5aaf0deaf6a27da5f10437f142d798b2e929e75dd4a33e0c40ad4e6f3",
+              "bytes": 4759,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/skills/command-center/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "command-center",
+              "path": "/Users/apple/.openclaw/workspace/skills/command-center/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "0b9fdec5aaf0deaf6a27da5f10437f142d798b2e929e75dd4a33e0c40ad4e6f3",
+              "bytes": 4759,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/command-center/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        },
+        {
+          "name": "ninja-dispatch",
+          "sources": [
+            {
+              "name": "ninja-dispatch",
+              "path": "/Users/apple/.openclaw/skills/ninja-dispatch/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "af08f55c56a65e6e977492d93f5b315ad845801c149e8b24f776febd4e236248",
+              "bytes": 4486,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/skills/ninja-dispatch/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "ninja-dispatch",
+              "path": "/Users/apple/.openclaw/workspace/skills/ninja-dispatch/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "af08f55c56a65e6e977492d93f5b315ad845801c149e8b24f776febd4e236248",
+              "bytes": 4486,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/ninja-dispatch/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        }
+      ],
+      "copy_action": "retain_legacy_for_rollback; native precedence selects current source; do not delete without reference audit",
+      "source_config_sha256": "62e3fecb15da46b008bb7216fe2e2f505c4f61da3f79596aa49a2012624d1b39"
+    },
+    {
+      "agent_id": "shockwave",
+      "role": "独立评价",
+      "before_filter": [
+        "session-logs",
+        "healthcheck",
+        "skill-creator",
+        "feishu-doc",
+        "feishu-drive",
+        "feishu-wiki",
+        "summarize",
+        "diagram-maker",
+        "github",
+        "node-connect",
+        "tmux",
+        "spike",
+        "cron",
+        "ninja-dispatch",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation",
+        "obsidian"
+      ],
+      "proposed_filter": [
+        "session-logs",
+        "healthcheck",
+        "skill-creator",
+        "feishu-doc",
+        "feishu-drive",
+        "feishu-wiki",
+        "summarize",
+        "diagram-maker",
+        "github",
+        "node-connect",
+        "tmux",
+        "spike",
+        "cron",
+        "ninja-dispatch",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation",
+        "obsidian"
+      ],
+      "permission_change": false,
+      "rollback_filter": [
+        "session-logs",
+        "healthcheck",
+        "skill-creator",
+        "feishu-doc",
+        "feishu-drive",
+        "feishu-wiki",
+        "summarize",
+        "diagram-maker",
+        "github",
+        "node-connect",
+        "tmux",
+        "spike",
+        "cron",
+        "ninja-dispatch",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation",
+        "obsidian"
+      ],
+      "alpha_star_review": [
+        {
+          "name": "alphastar-conservative-offline",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-contract-policy",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-data-curriculum",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-human-prior",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-pfsp-curriculum",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-robust-evaluation",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-role-league",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-split-off-policy",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        }
+      ],
+      "unavailable_declarations": [
+        {
+          "name": "cron",
+          "reasons": [
+            "not_discovered"
+          ],
+          "action": "review_skill_vs_native_tool_mapping_no_automatic_install"
+        },
+        {
+          "name": "obsidian",
+          "reasons": [
+            "globally_disabled",
+            "missing_bins:obsidian"
+          ],
+          "action": "keep_disabled"
+        },
+        {
+          "name": "summarize",
+          "reasons": [
+            "globally_disabled",
+            "missing_bins:summarize"
+          ],
+          "action": "keep_disabled"
+        }
+      ],
+      "copy_review": [
+        {
+          "name": "codex-delegate",
+          "sources": [
+            {
+              "name": "codex-delegate",
+              "path": "/Users/apple/.openclaw/skills/codex-delegate/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "35e6dafb483ff00a029e83538b58649b3de148e30c47d02e6a270d26f038ac5f",
+              "bytes": 4409,
+              "version": "1.0.0",
+              "resolved_path": "/Users/apple/.openclaw/skills/codex-delegate/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "codex-delegate",
+              "path": "/Users/apple/.openclaw/workspace/skills/codex-delegate/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "35e6dafb483ff00a029e83538b58649b3de148e30c47d02e6a270d26f038ac5f",
+              "bytes": 4409,
+              "version": "1.0.0",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/codex-delegate/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        },
+        {
+          "name": "command-center",
+          "sources": [
+            {
+              "name": "command-center",
+              "path": "/Users/apple/.openclaw/skills/command-center/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "0b9fdec5aaf0deaf6a27da5f10437f142d798b2e929e75dd4a33e0c40ad4e6f3",
+              "bytes": 4759,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/skills/command-center/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "command-center",
+              "path": "/Users/apple/.openclaw/workspace/skills/command-center/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "0b9fdec5aaf0deaf6a27da5f10437f142d798b2e929e75dd4a33e0c40ad4e6f3",
+              "bytes": 4759,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/command-center/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        },
+        {
+          "name": "ninja-dispatch",
+          "sources": [
+            {
+              "name": "ninja-dispatch",
+              "path": "/Users/apple/.openclaw/skills/ninja-dispatch/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "af08f55c56a65e6e977492d93f5b315ad845801c149e8b24f776febd4e236248",
+              "bytes": 4486,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/skills/ninja-dispatch/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "ninja-dispatch",
+              "path": "/Users/apple/.openclaw/workspace/skills/ninja-dispatch/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "af08f55c56a65e6e977492d93f5b315ad845801c149e8b24f776febd4e236248",
+              "bytes": 4486,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/ninja-dispatch/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        }
+      ],
+      "copy_action": "retain_legacy_for_rollback; native precedence selects current source; do not delete without reference audit",
+      "source_config_sha256": "62e3fecb15da46b008bb7216fe2e2f505c4f61da3f79596aa49a2012624d1b39"
+    },
+    {
+      "agent_id": "soundwave",
+      "role": "业务执行",
+      "before_filter": [
+        "alphastar-conservative-offline",
+        "alphastar-contract-policy",
+        "alphastar-data-curriculum",
+        "alphastar-human-prior",
+        "alphastar-pfsp-curriculum",
+        "alphastar-robust-evaluation",
+        "alphastar-role-league",
+        "alphastar-split-off-policy",
+        "diagram-maker",
+        "feishu-doc",
+        "feishu-drive",
+        "feishu-wiki",
+        "finance-command-center",
+        "github",
+        "nano-pdf",
+        "ninja-dispatch",
+        "obsidian",
+        "session-logs",
+        "skill-creator",
+        "summarize",
+        "tmux",
+        "reimbursement-ledger"
+      ],
+      "proposed_filter": [
+        "alphastar-conservative-offline",
+        "alphastar-contract-policy",
+        "alphastar-data-curriculum",
+        "alphastar-human-prior",
+        "alphastar-pfsp-curriculum",
+        "alphastar-robust-evaluation",
+        "alphastar-role-league",
+        "alphastar-split-off-policy",
+        "diagram-maker",
+        "feishu-doc",
+        "feishu-drive",
+        "feishu-wiki",
+        "finance-command-center",
+        "github",
+        "nano-pdf",
+        "ninja-dispatch",
+        "obsidian",
+        "session-logs",
+        "skill-creator",
+        "summarize",
+        "tmux",
+        "reimbursement-ledger"
+      ],
+      "permission_change": false,
+      "rollback_filter": [
+        "alphastar-conservative-offline",
+        "alphastar-contract-policy",
+        "alphastar-data-curriculum",
+        "alphastar-human-prior",
+        "alphastar-pfsp-curriculum",
+        "alphastar-robust-evaluation",
+        "alphastar-role-league",
+        "alphastar-split-off-policy",
+        "diagram-maker",
+        "feishu-doc",
+        "feishu-drive",
+        "feishu-wiki",
+        "finance-command-center",
+        "github",
+        "nano-pdf",
+        "ninja-dispatch",
+        "obsidian",
+        "session-logs",
+        "skill-creator",
+        "summarize",
+        "tmux",
+        "reimbursement-ledger"
+      ],
+      "alpha_star_review": [
+        {
+          "name": "alphastar-conservative-offline",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-contract-policy",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-data-curriculum",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-human-prior",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-pfsp-curriculum",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-robust-evaluation",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-role-league",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-split-off-policy",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        }
+      ],
+      "unavailable_declarations": [
+        {
+          "name": "nano-pdf",
+          "reasons": [
+            "globally_disabled",
+            "missing_bins:nano-pdf"
+          ],
+          "action": "keep_disabled"
+        },
+        {
+          "name": "obsidian",
+          "reasons": [
+            "globally_disabled",
+            "missing_bins:obsidian"
+          ],
+          "action": "keep_disabled"
+        },
+        {
+          "name": "summarize",
+          "reasons": [
+            "globally_disabled",
+            "missing_bins:summarize"
+          ],
+          "action": "keep_disabled"
+        }
+      ],
+      "copy_review": [
+        {
+          "name": "codex-delegate",
+          "sources": [
+            {
+              "name": "codex-delegate",
+              "path": "/Users/apple/.openclaw/skills/codex-delegate/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "35e6dafb483ff00a029e83538b58649b3de148e30c47d02e6a270d26f038ac5f",
+              "bytes": 4409,
+              "version": "1.0.0",
+              "resolved_path": "/Users/apple/.openclaw/skills/codex-delegate/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "codex-delegate",
+              "path": "/Users/apple/.openclaw/workspace/skills/codex-delegate/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "35e6dafb483ff00a029e83538b58649b3de148e30c47d02e6a270d26f038ac5f",
+              "bytes": 4409,
+              "version": "1.0.0",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/codex-delegate/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        },
+        {
+          "name": "command-center",
+          "sources": [
+            {
+              "name": "command-center",
+              "path": "/Users/apple/.openclaw/skills/command-center/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "0b9fdec5aaf0deaf6a27da5f10437f142d798b2e929e75dd4a33e0c40ad4e6f3",
+              "bytes": 4759,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/skills/command-center/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "command-center",
+              "path": "/Users/apple/.openclaw/workspace/skills/command-center/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "0b9fdec5aaf0deaf6a27da5f10437f142d798b2e929e75dd4a33e0c40ad4e6f3",
+              "bytes": 4759,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/command-center/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        },
+        {
+          "name": "ninja-dispatch",
+          "sources": [
+            {
+              "name": "ninja-dispatch",
+              "path": "/Users/apple/.openclaw/skills/ninja-dispatch/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "af08f55c56a65e6e977492d93f5b315ad845801c149e8b24f776febd4e236248",
+              "bytes": 4486,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/skills/ninja-dispatch/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "ninja-dispatch",
+              "path": "/Users/apple/.openclaw/workspace/skills/ninja-dispatch/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "af08f55c56a65e6e977492d93f5b315ad845801c149e8b24f776febd4e236248",
+              "bytes": 4486,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/ninja-dispatch/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        }
+      ],
+      "copy_action": "retain_legacy_for_rollback; native precedence selects current source; do not delete without reference audit",
+      "source_config_sha256": "62e3fecb15da46b008bb7216fe2e2f505c4f61da3f79596aa49a2012624d1b39"
+    },
+    {
+      "agent_id": "ultra-magnus",
+      "role": "论文项目管理",
+      "before_filter": [
+        "obsidian",
+        "feishu-doc",
+        "feishu-drive",
+        "feishu-wiki",
+        "github",
+        "gemini",
+        "oracle",
+        "summarize",
+        "nano-pdf",
+        "skill-creator",
+        "diagram-maker",
+        "session-logs",
+        "ninja-dispatch",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation"
+      ],
+      "proposed_filter": [
+        "obsidian",
+        "feishu-doc",
+        "feishu-drive",
+        "feishu-wiki",
+        "github",
+        "gemini",
+        "oracle",
+        "summarize",
+        "nano-pdf",
+        "skill-creator",
+        "diagram-maker",
+        "session-logs",
+        "ninja-dispatch",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation"
+      ],
+      "permission_change": false,
+      "rollback_filter": [
+        "obsidian",
+        "feishu-doc",
+        "feishu-drive",
+        "feishu-wiki",
+        "github",
+        "gemini",
+        "oracle",
+        "summarize",
+        "nano-pdf",
+        "skill-creator",
+        "diagram-maker",
+        "session-logs",
+        "ninja-dispatch",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation"
+      ],
+      "alpha_star_review": [
+        {
+          "name": "alphastar-conservative-offline",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-contract-policy",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-data-curriculum",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-human-prior",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-pfsp-curriculum",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-robust-evaluation",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-role-league",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-split-off-policy",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        }
+      ],
+      "unavailable_declarations": [
+        {
+          "name": "nano-pdf",
+          "reasons": [
+            "globally_disabled",
+            "missing_bins:nano-pdf"
+          ],
+          "action": "keep_disabled"
+        },
+        {
+          "name": "obsidian",
+          "reasons": [
+            "globally_disabled",
+            "missing_bins:obsidian"
+          ],
+          "action": "keep_disabled"
+        },
+        {
+          "name": "oracle",
+          "reasons": [
+            "globally_disabled",
+            "missing_bins:oracle"
+          ],
+          "action": "keep_disabled"
+        },
+        {
+          "name": "summarize",
+          "reasons": [
+            "globally_disabled",
+            "missing_bins:summarize"
+          ],
+          "action": "keep_disabled"
+        }
+      ],
+      "copy_review": [
+        {
+          "name": "codex-delegate",
+          "sources": [
+            {
+              "name": "codex-delegate",
+              "path": "/Users/apple/.openclaw/skills/codex-delegate/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "35e6dafb483ff00a029e83538b58649b3de148e30c47d02e6a270d26f038ac5f",
+              "bytes": 4409,
+              "version": "1.0.0",
+              "resolved_path": "/Users/apple/.openclaw/skills/codex-delegate/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "codex-delegate",
+              "path": "/Users/apple/.openclaw/workspace/skills/codex-delegate/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "35e6dafb483ff00a029e83538b58649b3de148e30c47d02e6a270d26f038ac5f",
+              "bytes": 4409,
+              "version": "1.0.0",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/codex-delegate/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        },
+        {
+          "name": "command-center",
+          "sources": [
+            {
+              "name": "command-center",
+              "path": "/Users/apple/.openclaw/skills/command-center/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "0b9fdec5aaf0deaf6a27da5f10437f142d798b2e929e75dd4a33e0c40ad4e6f3",
+              "bytes": 4759,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/skills/command-center/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "command-center",
+              "path": "/Users/apple/.openclaw/workspace/skills/command-center/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "0b9fdec5aaf0deaf6a27da5f10437f142d798b2e929e75dd4a33e0c40ad4e6f3",
+              "bytes": 4759,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/command-center/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        },
+        {
+          "name": "ninja-dispatch",
+          "sources": [
+            {
+              "name": "ninja-dispatch",
+              "path": "/Users/apple/.openclaw/skills/ninja-dispatch/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "af08f55c56a65e6e977492d93f5b315ad845801c149e8b24f776febd4e236248",
+              "bytes": 4486,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/skills/ninja-dispatch/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "ninja-dispatch",
+              "path": "/Users/apple/.openclaw/workspace/skills/ninja-dispatch/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "af08f55c56a65e6e977492d93f5b315ad845801c149e8b24f776febd4e236248",
+              "bytes": 4486,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/ninja-dispatch/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        }
+      ],
+      "copy_action": "retain_legacy_for_rollback; native precedence selects current source; do not delete without reference audit",
+      "source_config_sha256": "62e3fecb15da46b008bb7216fe2e2f505c4f61da3f79596aa49a2012624d1b39"
+    },
+    {
+      "agent_id": "wheeljack",
+      "role": "项目看板",
+      "before_filter": [
+        "feishu-doc",
+        "feishu-drive",
+        "github",
+        "session-logs",
+        "skill-creator",
+        "tmux",
+        "diagram-maker",
+        "spike",
+        "summarize",
+        "ninja-dispatch",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation",
+        "obsidian"
+      ],
+      "proposed_filter": [
+        "feishu-doc",
+        "feishu-drive",
+        "github",
+        "session-logs",
+        "skill-creator",
+        "tmux",
+        "diagram-maker",
+        "spike",
+        "summarize",
+        "ninja-dispatch",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation",
+        "obsidian"
+      ],
+      "permission_change": false,
+      "rollback_filter": [
+        "feishu-doc",
+        "feishu-drive",
+        "github",
+        "session-logs",
+        "skill-creator",
+        "tmux",
+        "diagram-maker",
+        "spike",
+        "summarize",
+        "ninja-dispatch",
+        "alphastar-contract-policy",
+        "alphastar-human-prior",
+        "alphastar-data-curriculum",
+        "alphastar-role-league",
+        "alphastar-pfsp-curriculum",
+        "alphastar-split-off-policy",
+        "alphastar-conservative-offline",
+        "alphastar-robust-evaluation",
+        "obsidian"
+      ],
+      "alpha_star_review": [
+        {
+          "name": "alphastar-conservative-offline",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-contract-policy",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-data-curriculum",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-human-prior",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-pfsp-curriculum",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-robust-evaluation",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-role-league",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        },
+        {
+          "name": "alphastar-split-off-policy",
+          "decision": "retain_until_role_regression",
+          "reason": "Current declaration is intentional state; verified success/role-specific usage evidence is absent. Do not infer irrelevance from job title alone."
+        }
+      ],
+      "unavailable_declarations": [
+        {
+          "name": "obsidian",
+          "reasons": [
+            "globally_disabled",
+            "missing_bins:obsidian"
+          ],
+          "action": "keep_disabled"
+        },
+        {
+          "name": "summarize",
+          "reasons": [
+            "globally_disabled",
+            "missing_bins:summarize"
+          ],
+          "action": "keep_disabled"
+        }
+      ],
+      "copy_review": [
+        {
+          "name": "codex-delegate",
+          "sources": [
+            {
+              "name": "codex-delegate",
+              "path": "/Users/apple/.openclaw/skills/codex-delegate/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "35e6dafb483ff00a029e83538b58649b3de148e30c47d02e6a270d26f038ac5f",
+              "bytes": 4409,
+              "version": "1.0.0",
+              "resolved_path": "/Users/apple/.openclaw/skills/codex-delegate/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "codex-delegate",
+              "path": "/Users/apple/.openclaw/workspace/skills/codex-delegate/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "35e6dafb483ff00a029e83538b58649b3de148e30c47d02e6a270d26f038ac5f",
+              "bytes": 4409,
+              "version": "1.0.0",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/codex-delegate/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        },
+        {
+          "name": "command-center",
+          "sources": [
+            {
+              "name": "command-center",
+              "path": "/Users/apple/.openclaw/skills/command-center/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "0b9fdec5aaf0deaf6a27da5f10437f142d798b2e929e75dd4a33e0c40ad4e6f3",
+              "bytes": 4759,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/skills/command-center/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "command-center",
+              "path": "/Users/apple/.openclaw/workspace/skills/command-center/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "0b9fdec5aaf0deaf6a27da5f10437f142d798b2e929e75dd4a33e0c40ad4e6f3",
+              "bytes": 4759,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/command-center/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        },
+        {
+          "name": "ninja-dispatch",
+          "sources": [
+            {
+              "name": "ninja-dispatch",
+              "path": "/Users/apple/.openclaw/skills/ninja-dispatch/SKILL.md",
+              "source": "openclaw-managed",
+              "active_root": true,
+              "sha256": "af08f55c56a65e6e977492d93f5b315ad845801c149e8b24f776febd4e236248",
+              "bytes": 4486,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/skills/ninja-dispatch/SKILL.md",
+              "verification_reason": "verified_root"
+            },
+            {
+              "name": "ninja-dispatch",
+              "path": "/Users/apple/.openclaw/workspace/skills/ninja-dispatch/SKILL.md",
+              "source": "legacy-workspace-copy",
+              "active_root": false,
+              "sha256": "af08f55c56a65e6e977492d93f5b315ad845801c149e8b24f776febd4e236248",
+              "bytes": 4486,
+              "version": "unknown",
+              "resolved_path": "/Users/apple/.openclaw/workspace/skills/ninja-dispatch/SKILL.md",
+              "verification_reason": "verified_root"
+            }
+          ],
+          "drift": false
+        }
+      ],
+      "copy_action": "retain_legacy_for_rollback; native precedence selects current source; do not delete without reference audit",
+      "source_config_sha256": "62e3fecb15da46b008bb7216fe2e2f505c4f61da3f79596aa49a2012624d1b39"
+    }
+  ],
+  "conditions_before_any_trim": [
+    "role-specific representative workflow fixture",
+    "new controlled session confirms required Skills",
+    "unchanged native tool/identity permissions",
+    "per-agent before/after filter and rollback hash",
+    "reviewed approval in existing project workflow"
+  ]
+}

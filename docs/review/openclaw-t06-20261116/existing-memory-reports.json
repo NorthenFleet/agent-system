@@ -1,0 +1,57 @@
+{
+  "exit": 0,
+  "data": {
+    "memory-system-gate": {
+      "script_paths": [
+        "/Users/apple/工作桌面/Workspace/agent-system/backend/scripts/memory_system_gate.py"
+      ],
+      "files": [
+        {
+          "path": "/Users/apple/工作桌面/Workspace/agent-system/backend/data/memory-system-gate.log",
+          "mtime_ns": 1794826827279000442,
+          "bytes": 6950135
+        }
+      ]
+    },
+    "memory-system-matrix": {
+      "script_paths": [
+        "/Users/apple/工作桌面/Workspace/agent-system/backend/scripts/memory_system_matrix.py"
+      ],
+      "files": [
+        {
+          "path": "/Users/apple/工作桌面/Workspace/agent-system/backend/data/memory-system-matrix.json",
+          "mtime_ns": 1794752432362873280,
+          "bytes": 4594
+        },
+        {
+          "path": "/Users/apple/工作桌面/Workspace/agent-system/backend/data/memory-system-matrix.log",
+          "mtime_ns": 1794752432365322913,
+          "bytes": 323729
+        }
+      ]
+    },
+    "memory-system-drill": {
+      "script_paths": [
+        "/Users/apple/工作桌面/Workspace/agent-system/backend/scripts/memory_system_drill.py"
+      ],
+      "files": [
+        {
+          "path": "/Users/apple/工作桌面/Workspace/agent-system/backend/data/memory-system-drill.log",
+          "mtime_ns": 1794665953214869643,
+          "bytes": 11858
+        },
+        {
+          "path": "/Users/apple/工作桌面/Workspace/agent-system/backend/data/memory-system-drill.json",
+          "mtime_ns": 1794665952913827869,
+          "bytes": 1078
+        }
+      ]
+    },
+    "memory-extract": {
+      "script_paths": [
+        "/Users/apple/.openclaw/scripts/auto-memory-extract.py"
+      ],
+      "files": []
+    }
+  }
+}

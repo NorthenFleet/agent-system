@@ -30,6 +30,49 @@
 
       <main class="detail-layout">
         <section class="detail-main">
+          <section class="detail-section console-section">
+            <div class="console-head">
+              <h3>运行控制台</h3>
+              <div class="console-actions">
+                <el-tag v-if="consoleTarget" effect="plain" size="small">{{ consoleTarget }}</el-tag>
+                <el-button size="small" :icon="Refresh" :loading="actionsLoading" @click="loadActions">刷新动作</el-button>
+              </div>
+            </div>
+            <p class="console-hint">经产品调用桥直接请求该产品的真实接口，每次调用写入 3021 的调用日志，可作为证据回溯。</p>
+            <div v-for="group in actionGroups" :key="group.name" class="console-group">
+              <span class="console-group-label">{{ group.name }}</span>
+              <div class="action-row">
+                <el-button
+                  v-for="action in group.items"
+                  :key="action.action"
+                  size="small"
+                  :type="action.danger ? 'danger' : 'default'"
+                  :plain="!action.danger"
+                  :loading="runningAction === action.action"
+                  :title="action.note || action.endpoint"
+                  @click="runAction(action)"
+                >{{ action.label }}</el-button>
+              </div>
+            </div>
+            <span v-if="!actions.length && !actionsLoading" class="empty-inline">该产品尚未登记可调用动作</span>
+            <div v-if="pendingAction" class="action-param">
+              <span>需要路径参数 {{ pendingAction.path_params.join(' / ') }}</span>
+              <el-input v-model="pathParamValue" size="small" placeholder="例如运行记录 id" @keyup.enter="confirmAction" />
+              <el-button size="small" type="primary" @click="confirmAction">执行</el-button>
+              <el-button size="small" text @click="pendingAction = undefined">取消</el-button>
+            </div>
+            <div v-if="lastResult" class="console-result">
+              <div class="result-head">
+                <el-tag :type="lastResult.status === 'success' ? 'success' : 'danger'" size="small" effect="plain">{{ lastResult.status }}</el-tag>
+                <span class="result-target">{{ lastResult.action }} · {{ lastResult.method }} {{ lastResult.endpoint }}</span>
+                <span v-if="lastResult.status_code">{{ lastResult.status_code }}</span>
+                <span v-if="lastResult.latency_ms !== null && lastResult.latency_ms !== undefined">{{ lastResult.latency_ms }}ms</span>
+              </div>
+              <p v-if="lastResult.error_message" class="result-error">{{ lastResult.error_message }}</p>
+              <pre>{{ lastResultText }}</pre>
+            </div>
+          </section>
+
           <section class="detail-section">
             <h3>系统介绍</h3>
             <p>{{ product.description || '尚未登记系统介绍。' }}</p>
@@ -160,6 +203,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, Link as LinkIcon, Refresh } from '@element-plus/icons-vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   getProduct,
   getProductDeliverables,
@@ -175,6 +219,12 @@ import {
   type ProductSystemLink,
   type RegisteredProduct
 } from '@/api/products'
+import {
+  invokeProductAction,
+  listProductActions,
+  type InvocationResult,
+  type ProductAction
+} from '@/api/productInvocation'
 
 const props = defineProps<{ productId: string }>()
 const router = useRouter()
@@ -186,6 +236,12 @@ const runtimeInstances = ref<ProductRuntimeInstance[]>([])
 const timeline = ref<ProductEvent[]>([])
 const coverUrl = ref('')
 const mediaItems = ref<Array<ProductMediaAsset & { objectUrl: string; kind: 'image' | 'video' }>>([])
+const actions = ref<ProductAction[]>([])
+const actionsLoading = ref(false)
+const runningAction = ref('')
+const pendingAction = ref<ProductAction>()
+const pathParamValue = ref('')
+const lastResult = ref<InvocationResult>()
 
 const documentDeliverables = computed(() => deliverables.value.filter(row => row.kind === 'document'))
 const visibleDeliverables = computed(() => [...documentDeliverables.value, ...deliverables.value.filter(row => row.kind !== 'document')].slice(0, 12))
@@ -197,6 +253,83 @@ const systemLinks = computed<ProductSystemLink[]>(() => {
   if (product.value.repository) links.push({ label: '代码仓库', url: product.value.repository, kind: 'repository' })
   return links.filter((link, index, array) => link.url && array.findIndex(row => row.url === link.url) === index)
 })
+
+const actionGroups = computed(() => {
+  const order = ['观测', '控制']
+  const groups = new Map<string, ProductAction[]>()
+  actions.value.forEach(action => {
+    const name = action.group || '观测'
+    if (!groups.has(name)) groups.set(name, [])
+    groups.get(name)!.push(action)
+  })
+  return order
+    .filter(name => groups.has(name))
+    .map(name => ({ name, items: groups.get(name)! }))
+    .concat([...groups.keys()].filter(name => !order.includes(name)).map(name => ({ name, items: groups.get(name)! })))
+})
+
+const lastResultText = computed(() => {
+  if (!lastResult.value) return ''
+  const summary = lastResult.value.response_summary
+  return typeof summary === 'string' ? summary : JSON.stringify(summary ?? {}, null, 2)
+})
+
+const consoleTarget = computed(() => product.value?.deployment?.public_url || '')
+
+async function loadActions() {
+  if (!props.productId) return
+  actionsLoading.value = true
+  try {
+    actions.value = await listProductActions(props.productId)
+  } catch {
+    actions.value = []
+  } finally {
+    actionsLoading.value = false
+  }
+}
+
+async function runAction(action: ProductAction) {
+  if (action.path_params?.length) {
+    pendingAction.value = action
+    pathParamValue.value = ''
+    return
+  }
+  if (action.danger) {
+    try {
+      await ElMessageBox.confirm(`确认执行「${action.label}」？该动作会改变运行状态。`, '危险动作', { type: 'warning' })
+    } catch {
+      return
+    }
+  }
+  await executeInvoke(action, {})
+}
+
+async function confirmAction() {
+  const action = pendingAction.value
+  if (!action) return
+  const value = pathParamValue.value.trim()
+  if (!value) {
+    ElMessage.warning('请填写路径参数')
+    return
+  }
+  const params: Record<string, string> = {}
+  action.path_params.forEach(name => { params[name] = value })
+  pendingAction.value = undefined
+  await executeInvoke(action, params)
+}
+
+async function executeInvoke(action: ProductAction, params: Record<string, string>) {
+  runningAction.value = action.action
+  try {
+    lastResult.value = await invokeProductAction({ product_id: props.productId, action: action.action, params })
+    if (lastResult.value.status === 'success') ElMessage.success(`${action.label} 调用完成`)
+    else ElMessage.error(`${action.label} 失败：${lastResult.value.error_message || '未知错误'}`)
+  } catch (error) {
+    ElMessage.error(`${action.label} 请求异常：${(error as Error).message}`)
+  } finally {
+    runningAction.value = ''
+  }
+}
 
 async function loadProduct() {
   loading.value = true
@@ -213,6 +346,7 @@ async function loadProduct() {
     releases.value = nextReleases
     runtimeInstances.value = nextRuntimes
     timeline.value = nextTimeline
+    await loadActions()
     await loadCover(nextProduct)
     await loadMedia(nextProduct)
   } finally {
@@ -330,6 +464,20 @@ onMounted(loadProduct)
 .link-list a:last-child { border-bottom: 0; }
 .link-list svg { width: 14px; height: 14px; flex: none; }
 .link-list span, .compact-list small { overflow-wrap: anywhere; }
+.console-section { gap: 12px; }
+.console-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.console-actions { display: flex; align-items: center; gap: 8px; }
+.console-hint { margin: 0; color: var(--text-secondary); font-size: 12px; line-height: 1.6; }
+.console-group { display: grid; gap: 7px; }
+.console-group-label { color: var(--text-secondary); font-size: 11px; letter-spacing: .04em; }
+.action-row { display: flex; flex-wrap: wrap; gap: 7px; }
+.action-param { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 9px 10px; border: 1px dashed var(--line-color); border-radius: 6px; background: var(--view-color-faint); font-size: 12px; color: var(--text-secondary); }
+.action-param :deep(.el-input) { width: 220px; }
+.console-result { display: grid; gap: 7px; min-width: 0; padding: 10px; border: 1px solid var(--line-color); border-radius: 6px; background: color-mix(in srgb, var(--card-bg) 86%, #0d1726); }
+.result-head { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; color: var(--text-secondary); font-size: 11px; }
+.result-target { color: var(--text-primary); font-size: 12px; }
+.result-error { margin: 0; color: var(--el-color-danger); font-size: 12px; overflow-wrap: anywhere; }
+.console-result pre { max-height: 260px; margin: 0; overflow: auto; color: var(--text-secondary); font-size: 11px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 980px) { .identity-band, .detail-layout, .detail-two-col { grid-template-columns: 1fr; } .identity-visual { min-height: 180px; } }
 @media (max-width: 680px) { .detail-head { align-items: flex-start; flex-direction: column; } .evidence-list article { display: grid; } }
 </style>

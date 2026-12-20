@@ -88,8 +88,9 @@ def _table_exists(conn: sqlite3.Connection, table: str) -> bool:
 
 
 def ensure_memory_lifecycle_schema(conn: sqlite3.Connection) -> None:
-    conn.executescript(
-        """
+    # executescript implicitly commits an existing publication/withdrawal
+    # transaction. Run this fixed DDL statement-by-statement instead.
+    schema = """
         CREATE TABLE IF NOT EXISTS memory_lifecycle_records (
             source_ref TEXT PRIMARY KEY,
             source_type TEXT NOT NULL,
@@ -158,7 +159,9 @@ def ensure_memory_lifecycle_schema(conn: sqlite3.Connection) -> None:
             FOREIGN KEY(loser_ref) REFERENCES memory_lifecycle_records(source_ref)
         );
         """
-    )
+    for statement in schema.split(';'):
+        if statement.strip():
+            conn.execute(statement)
     if _table_exists(conn, "schema_migrations"):
         conn.execute(
             """

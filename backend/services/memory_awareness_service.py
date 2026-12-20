@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from services.context_retrieval_service import ContextRetrievalService
+from services.openclaw_runtime_inventory_service import RuntimeInventoryError
 
 
 IMPORTANCE_ORDER = "CASE importance WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END"
@@ -296,8 +297,8 @@ class MemoryAwarenessService:
         return counts, items[:limit]
 
     def _local_file_health(self, agent_id: str) -> dict[str, Any]:
-        workspace = self.context_service.workspace_root / agent_id / "workspace"
         try:
+            workspace = self.context_service.agent_workspace(agent_id)
             if not workspace.exists():
                 return {"status": "missing", "files": 0, "reason": "agent workspace does not exist"}
             candidates = [workspace / "MEMORY.md"]
@@ -312,7 +313,7 @@ class MemoryAwarenessService:
                 "newest_mtime": newest,
                 "reason": "" if existing else "no readable Markdown memory files",
             }
-        except OSError as exc:
+        except (OSError, RuntimeInventoryError) as exc:
             return {
                 "status": "degraded",
                 "files": 0,

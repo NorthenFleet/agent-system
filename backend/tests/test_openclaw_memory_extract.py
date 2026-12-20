@@ -3,6 +3,8 @@ from datetime import datetime
 from pathlib import Path
 
 from scripts.openclaw_memory_extract import MemoryExtractor
+from services.openclaw_session_reader import NativeSessionReader
+from tests.openclaw_memory_fixtures import NativeFixture
 
 
 NOW = datetime(2026, 7, 31, 9, 30)
@@ -34,6 +36,17 @@ def _session(home: Path, agent: str, session_key: str, filename: str, lines, tok
     return session_file
 
 
+def _extractor(home):
+    # JSONL here is fixture input for the native CLI double, never a production fallback.
+    runtime = NativeFixture(home)
+    registry = json.loads((home/'agents/optimus/sessions/sessions.json').read_text())
+    for key, value in registry.items():
+        runtime.sources[key] = {'agent':'optimus','path':Path(value['sessionFile']),
+                                'session_id':key,'tokens':value['inputTokens']}
+    return MemoryExtractor(home,agents=('optimus',),now=lambda:NOW,runtime_inventory=runtime,
+                           session_reader=NativeSessionReader(runtime,runner=runtime))
+
+
 def test_extracts_main_and_direct_messages_without_touching_sessions(tmp_path):
     home = tmp_path / ".openclaw"
     direct_file = _session(
@@ -63,7 +76,7 @@ def test_extracts_main_and_direct_messages_without_touching_sessions(tmp_path):
         [_record("message", "cron-1", "user", "这段定时任务内容不得进入用户记忆。")],
     )
     original = direct_file.read_text(encoding="utf-8")
-    extractor = MemoryExtractor(home, agents=("optimus",), now=lambda: NOW)
+    extractor = _extractor(home)
 
     result = extractor.run(index=False)
     target = (
@@ -119,15 +132,23 @@ def test_internal_orchestration_prompts_are_filtered(tmp_path):
                 "message",
                 "event-2",
                 "assistant",
+                "这条内部回复不得进入记忆，虽然看起来像普通用户总结。",
+            ),
+            _record("message", "event-3", "user", "继续"),
+            _record(
+                "message",
+                "event-4",
+                "assistant",
                 "用户要求统一上下文检索，并且所有任务都需要审批和执行证据。",
             ),
         ],
     )
-    extractor = MemoryExtractor(home, agents=("optimus",), now=lambda: NOW)
+    extractor = _extractor(home)
     result = extractor.run(index=False)
     assert result["total_entries"] == 1
     content = next(
         (home / "workspace" / "agents" / "optimus").rglob("*.md")
     ).read_text(encoding="utf-8")
     assert "JSON schema" not in content
+    assert "这条内部回复" not in content
     assert "统一上下文检索" in content

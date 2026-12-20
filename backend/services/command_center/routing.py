@@ -10,6 +10,8 @@ from datetime import timedelta
 from typing import Any, Optional
 
 from unified_data_manager import unified_data_manager
+from services.zhixing_guidance import bind_guidance, guidance_catalog
+from services.zhixing_receipts import project_feedback, project_rules
 from services.command_center.common import (
     APPROVE_PATTERN,
     CANCEL_PATTERN,
@@ -999,6 +1001,8 @@ class InboundRoutingMixin:
             raise CommandCenterError("external conversation id is required")
         now = _iso()
         metadata = metadata or {}
+        # Resolve before opening a write transaction. Never send task data to the graph.
+        graph = guidance_catalog()
 
         with self.connect(immediate=True) as conn:
             if channel == "dashboard":
@@ -1305,10 +1309,10 @@ class InboundRoutingMixin:
                     "reason": route["reason"],
                     "execution_requested": route["execution_requested"],
                 },
-                "user_context": (
-                    metadata.get("context")
-                    if isinstance(metadata.get("context"), dict)
-                    else {}
+                "user_context": bind_guidance(
+                    metadata.get("context"), project_id, mission_type, graph,
+                    feedback=project_feedback(conn, owner_user_id, project_id, mission_type),
+                    rules=project_rules(owner_user_id, project_id, mission_type),
                 ),
                 "metadata": metadata,
             }

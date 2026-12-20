@@ -23,7 +23,7 @@ PROJECT_ROOT = os.path.dirname(BASE_DIR)
 DATA_DIR = os.path.join(PROJECT_ROOT, "data")
 BACKEND_DATA_DIR = os.path.join(BASE_DIR, "data")
 
-UNIFIED_DB_PATH = os.path.join(BACKEND_DATA_DIR, "unified_dashboard.db")
+UNIFIED_DB_PATH = os.getenv("UNIFIED_DATABASE_PATH") or os.path.join(BACKEND_DATA_DIR, "unified_dashboard.db")
 PROJECTS_V3_FILE = os.path.join(DATA_DIR, "projects-v3.json")
 AGENT_ORGANIZATION_FILE = os.path.join(BACKEND_DATA_DIR, "agent_organization.json")
 BACKUP_DIR = os.path.join(BACKEND_DATA_DIR, "backups")

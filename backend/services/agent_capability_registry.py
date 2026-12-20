@@ -23,6 +23,11 @@ AGENT_PROFILES: dict[str, dict[str, Any]] = {
         "role": "通用协调",
         "task_types": ["general", "coordination"],
     },
+    "inspector": {
+        "name": "独立质检",
+        "role": "既有 OpenClaw Inspector 的测试与证据核查",
+        "task_types": ["analysis", "testing", "review"],
+    },
     "wheeljack": {
         "name": "千斤顶",
         "role": "架构与方案",

@@ -363,6 +363,14 @@ class WorkflowRuntimeMixin:
                 contract = self._serialize_step(step)
                 self._attach_plan_step_contract(conn, contract)
                 uncertain_effect = bool(contract.get("side_effect"))
+                scoped = bool((contract.get('evidence_scope') or {}).get('enforced'))
+                reservation = None
+                if scoped and self.repository.table_columns(conn, 'work_runs'):
+                    key = str(contract.get('idempotency_key') or f"mission-step:{step['id']}") + ':evidence-attempt:' + str(int(step['attempt_count'] or 0))
+                    reservation = conn.execute('SELECT id, dispatch_id, mission_id FROM work_runs WHERE idempotency_key=? ORDER BY attempt DESC LIMIT 1', (key,)).fetchone()
+                scoped_ambiguous = bool(scoped and reservation)
+                scoped_exhausted = bool(scoped and int(step['attempt_count'] or 0) >= int(contract.get('max_attempts') or 1))
+                must_stop = uncertain_effect or scoped_ambiguous or scoped_exhausted
                 changed = conn.execute(
                     """
                     UPDATE mission_steps
@@ -371,7 +379,7 @@ class WorkflowRuntimeMixin:
                     WHERE id=? AND status='running' AND lease_token=?
                       AND lease_expires_at=? AND lease_expires_at<=?
                     """,
-                    ("failed" if uncertain_effect else "ready", now, step["id"], step["lease_token"], step["lease_expires_at"], now),
+                    ("failed" if must_stop else "ready", now, step["id"], step["lease_token"], step["lease_expires_at"], now),
                 )
                 if changed.rowcount != 1:
                     continue
@@ -392,14 +400,21 @@ class WorkflowRuntimeMixin:
                         "UPDATE mission_steps SET result_json=?, completed_at=? WHERE id=?",
                         (_json(result), now, step["id"]),
                     )
+                elif scoped_ambiguous or scoped_exhausted:
+                    reason = 'scoped_execution_outcome_unknown' if scoped_ambiguous else 'attempt_budget_exhausted'
+                    result = {'success': False, 'error': '试点执行租约失效；已有保留记录或次数预算已耗尽，停止自动重跑，请核实后重新规划。',
+                              'recovery_control': {'enforced': True, 'requires_replan': True, 'reason_code': reason}}
+                    if reservation and reservation['mission_id'] == step['mission_id'] and reservation['dispatch_id'] == f"mission-step:{step['id']}":
+                        result['reserved_work_run_id'] = reservation['id']
+                    conn.execute('UPDATE mission_steps SET result_json=?, completed_at=? WHERE id=?', (_json(result), now, step['id']))
                 self._add_event(
                     conn,
                     step["mission_id"],
-                    "step_recovery_required" if uncertain_effect else "step_requeued",
+                    "step_recovery_required" if must_stop else "step_requeued",
                     "running",
                     "running",
                     "command-center",
-                    result["error"] if uncertain_effect else f"Recovered stale step {step['title']}",
+                    result["error"] if must_stop else f"Recovered stale step {step['title']}",
                     {"step_id": step["id"]},
                 )
                 self._sync_mission_ledger_safe(conn, step["mission_id"])
@@ -456,7 +471,7 @@ class WorkflowRuntimeMixin:
                 self._attach_plan_step_contract(conn, step_contract)
                 if cluster_step_id and step_contract.get("approval_required") is not True:
                     continue
-                if not cluster_step_id and (step["executor"] in {deterministic.EXECUTOR, code_workspace.EXECUTOR} or self._recovery_enabled()):
+                if not cluster_step_id and (step["executor"] in {deterministic.EXECUTOR, code_workspace.EXECUTOR} or self._recovery_enabled() or (step_contract.get('evidence_scope') or {}).get('enforced')):
                     if int(step["attempt_count"] or 0) >= int(step_contract.get("max_attempts") or 1):
                         blocked = {"success": False, "error": "执行次数预算已耗尽，请重新规划", "recovery_control": {"enforced": True, "requires_replan": True, "reason_code": "attempt_budget_exhausted"}}
                         conn.execute("UPDATE mission_steps SET status='failed', result_json=?, updated_at=? WHERE id=? AND status='ready'", (_json(blocked), _iso(), step["id"]))

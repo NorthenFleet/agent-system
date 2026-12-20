@@ -56,6 +56,7 @@ def _publish(
     )
 
 
+@pytest.mark.usefixtures("synthetic_mission_source")
 def test_controlled_update_expiry_forget_and_conflict_lifecycle(tmp_path):
     context, feedback, lifecycle = _services(tmp_path)
 
@@ -196,6 +197,7 @@ def test_controlled_update_expiry_forget_and_conflict_lifecycle(tmp_path):
     }
 
 
+@pytest.mark.usefixtures("synthetic_mission_source")
 def test_lifecycle_rejects_cross_user_and_invalid_transition(tmp_path):
     context, feedback, lifecycle = _services(tmp_path)
     published = _publish(

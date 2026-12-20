@@ -1,0 +1,155 @@
+{
+  "format": "or01-first-batch-v1",
+  "captured_at": "2026-11-07T17:08:46.213442+00:00",
+  "authority_sampling": {
+    "command": "ok",
+    "knowledge": "ok",
+    "sqlite:core": "ok",
+    "sqlite:unified": "ok"
+  },
+  "counts": {
+    "command": {
+      "orchestration_missions": {
+        "total": 28,
+        "by_status": {
+          "cancelled": 10,
+          "completed": 12,
+          "waiting_feedback": 6
+        }
+      },
+      "mission_steps": {
+        "total": 201,
+        "by_status": {
+          "cancelled": 27,
+          "completed": 60,
+          "draft": 57,
+          "failed": 16,
+          "ready": 41
+        }
+      },
+      "work_runs": {
+        "total": 115,
+        "by_status": {
+          "blocked": 3,
+          "cancelled": 2,
+          "completed": 89,
+          "failed": 21
+        }
+      },
+      "mission_artifacts": {
+        "total": 76,
+        "by_status": {}
+      },
+      "mission_acceptance_gates": {
+        "total": 66,
+        "by_status": {
+          "pass": 15,
+          "blocked": 10,
+          "warning": 41
+        }
+      },
+      "mission_compensations": {
+        "total": 10,
+        "by_status": {
+          "completed": 2,
+          "pending_approval": 6,
+          "rejected": 2
+        }
+      },
+      "command_center_workers": {
+        "total": 2,
+        "by_status": {}
+      }
+    },
+    "knowledge": {
+      "kb_sources": {
+        "total": 30,
+        "by_status": {
+          "active": 30
+        }
+      },
+      "kb_source_versions": {
+        "total": 30,
+        "by_status": {}
+      },
+      "kb_pages": {
+        "total": 29,
+        "by_status": {
+          "active": 29
+        }
+      },
+      "kb_change_sets": {
+        "total": 30,
+        "by_status": {
+          "rejected": 1,
+          "applied": 29
+        }
+      },
+      "kb_ingest_jobs": {
+        "total": 30,
+        "by_status": {
+          "completed": 29,
+          "cancelled": 1
+        }
+      },
+      "kb_releases": {
+        "total": 29,
+        "by_status": {}
+      }
+    },
+    "sqlite:core": {
+      "projects": null,
+      "agent_heartbeats": 0,
+      "agent_teams": null,
+      "context_packs": null,
+      "memory_retrieval_eval_runs": null,
+      "graph_memory_evaluation_runs": null
+    },
+    "sqlite:unified": {
+      "projects": 9,
+      "agent_heartbeats": null,
+      "agent_teams": 0,
+      "context_packs": 124,
+      "memory_retrieval_eval_runs": 0,
+      "graph_memory_evaluation_runs": 0
+    }
+  },
+  "classification": {
+    "unclassified_missions": 28
+  },
+  "open_items": 12,
+  "by_reason": {
+    "user_feedback_required": 6,
+    "effect_requires_review": 6
+  },
+  "inventory_complete": true,
+  "automatic_actions_performed": 0,
+  "source_provenance": {
+    "configuration_file_sha256": "e23e062184065261378f2e1f6c8590db41a266b49b785ab4d8c726ec4f9216f8",
+    "application_source_revision": "9a7f774b599d08c72dbda5f2c438812500e22410",
+    "application_source_dirty": true,
+    "attestation": "declared configuration and source checkout; not live-process code attestation",
+    "knowledge_flags": {
+      "SECOND_BRAIN_ENABLED": "false",
+      "SECOND_BRAIN_WRITE_ENABLED": "false",
+      "SECOND_BRAIN_WORKER_ENABLED": "false",
+      "SECOND_BRAIN_CONTEXT_MODE": "disabled"
+    }
+  },
+  "authored_branch": "codex/or01-reliability-baseline",
+  "authored_head": "6fa5613",
+  "shared_runtime_redeployed_by_this_batch": false,
+  "browser_observation": {
+    "configured_roles": 16,
+    "online_agents": 0,
+    "missing_heartbeat_label": "未上报",
+    "request_timeout_toast_observed": true
+  },
+  "remaining": [
+    "6 Mission feedback decisions",
+    "6 compensation effect/authorization reviews",
+    "manual review navigation coverage",
+    "browser timeout diagnosis and performance acceptance",
+    "independent human quality labels and actual seven-day observation"
+  ]
+}

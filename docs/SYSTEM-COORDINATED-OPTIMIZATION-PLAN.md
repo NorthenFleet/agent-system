@@ -19,6 +19,10 @@
 
 记忆生产闭环与 Agent Team 是两条独立演进线。二者通过 Context Pack、执行引用和效果事件协作，不共享状态机，不互相复制事实。
 
+### 1.0 可靠运行与使用收益收敛（OR-01，2026-11-08）
+
+新增[详细优化方案 OR-01](SYSTEM-RELIABILITY-AND-VALUE-OPTIMIZATION-PLAN.md)及[实施清单](superpowers/plans/2026-11-08-system-reliability-and-value.md)，接续既有运行修复。顺序为基线与测试隔离、可信状态与积压、知识审核发布、真实交付、质量/收益观察、必要维护。首批[O0/O1 工具与验证](SYSTEM-OPTIMIZATION-PHASE-O0-O1.md)已交付，剩余业务决策及超时问题待收敛；不新增任务事实库、不改历史门禁结论；已实现、已部署、已验证分别记录。正式知识注入、原生记忆桥接和多 Agent 扩展仍需原分方案与实际收益证据。
+
 ### 1.1 第二大脑知识分方案（设计扩展，2026-10-06）
 
 [第二大脑知识子系统 SB-01](SECOND-BRAIN-KNOWLEDGE-SUBSYSTEM-DESIGN.md) 在现有知识域补齐来源快照、概念积累、候选审核和引用问答；[SB0/SB1 基础实现](SECOND-BRAIN-PHASE-SB0-SB1.md)、[SB2 维护/投影](SECOND-BRAIN-PHASE-SB2.md)及 [SB3 引用检索/shadow 核心工程与隔离验证](SECOND-BRAIN-PHASE-SB3.md)已完成；生产试点及人工质量金标待验收，正式上下文注入关闭；[SB4 成果导入、export-only 记忆提案与运维恢复](SECOND-BRAIN-PHASE-SB4.md)工程验证完成，原生记忆桥接与 7 天真实任务观察待验收；[2026-10-07 试点工具与只读预检](SECOND-BRAIN-PILOT-PLAN.md)已完成，[实际配置与基础预检](SECOND-BRAIN-PILOT-CONFIGURATION.md)已通过，[空基线恢复与来源准备](SECOND-BRAIN-PILOT-READINESS.md)完成，[30 份授权文档入库与恢复](SECOND-BRAIN-PILOT-INTAKE.md)完成、候选待审核、观察未开始，不改变本总纲已记录的历史门禁状态。

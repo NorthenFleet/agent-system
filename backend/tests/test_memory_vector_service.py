@@ -1,3 +1,5 @@
+import pytest
+
 import json
 import sqlite3
 
@@ -202,6 +204,7 @@ def _approved_project_candidate(context, feedback):
     )
 
 
+@pytest.mark.usefixtures("synthetic_mission_source")
 def test_approval_transaction_enqueues_vector_job(tmp_path):
     context = _context_service(tmp_path)
     feedback = MemoryFeedbackService(context.db_path)
@@ -220,6 +223,7 @@ def test_approval_transaction_enqueues_vector_job(tmp_path):
     assert payload["metadata"]["authority"] == "approved_memory"
 
 
+@pytest.mark.usefixtures("synthetic_mission_source")
 def test_worker_processes_vector_job_idempotently(tmp_path):
     context = _context_service(tmp_path)
     provider = FakeEmbeddingProvider()
@@ -256,6 +260,7 @@ def test_worker_processes_vector_job_idempotently(tmp_path):
     assert reconciliation["projection_count"] == 1
 
 
+@pytest.mark.usefixtures("synthetic_mission_source")
 def test_worker_preserves_immutable_attempt_history_across_retry(tmp_path):
     context = _context_service(tmp_path)
     provider = FailingOnceEmbeddingProvider()
@@ -303,6 +308,7 @@ def test_worker_preserves_immutable_attempt_history_across_retry(tmp_path):
     }
 
 
+@pytest.mark.usefixtures("synthetic_mission_source")
 def test_archiving_approved_fact_enqueues_and_processes_vector_delete(tmp_path):
     context = _context_service(tmp_path)
     provider = FakeEmbeddingProvider()
@@ -343,6 +349,7 @@ def test_archiving_approved_fact_enqueues_and_processes_vector_delete(tmp_path):
     ]
 
 
+@pytest.mark.usefixtures("synthetic_mission_source")
 def test_archive_supersedes_pending_upsert_before_delete(tmp_path):
     context = _context_service(tmp_path)
     provider = FakeEmbeddingProvider()
@@ -429,6 +436,7 @@ def test_vector_retriever_returns_contract_and_preserves_scope(tmp_path):
     assert item["score"] == 0.91
 
 
+@pytest.mark.usefixtures("synthetic_mission_source")
 def test_context_pack_uses_vector_channel_and_merges_duplicate_evidence(tmp_path):
     provider = FakeEmbeddingProvider()
     store = FakeVectorStore(
@@ -454,21 +462,12 @@ def test_context_pack_uses_vector_channel_and_merges_duplicate_evidence(tmp_path
     )
     context = _context_service(tmp_path, vector_retriever=retriever)
     context.upsert_profile(user_id="user-1", display_name="测试用户")
-    with sqlite3.connect(context.db_path) as conn:
-        now = "2026-09-16T00:00:00+00:00"
-        conn.execute(
-            """
-            INSERT INTO project_context_memories
-            (id, user_id, project_id, memory_key, title, content, importance,
-             confidence, source_type, source_ref, status, metadata, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)
-            """,
-            (
-                "shared-1", "user-1", "project-1", "decision.release_gate",
-                "发布门禁", "生产发布必须先通过回归测试。", "critical", 0.97,
-                "mission_result", "mission:1", '{}', now, now,
-            ),
-        )
+    feedback=MemoryFeedbackService(context.db_path)
+    candidate=feedback.create_candidates(user_id='user-1',mission_id='synthetic-vector-fusion',plan_version=1,project_id='project-1',
+        candidates=[{'target_scope':'project','memory_key':'decision.release_gate','title':'发布门禁',
+            'content':'生产发布必须先通过回归测试。','importance':'critical','confidence':0.97,'evidence_refs':['synthetic:fusion']}])[0]
+    approved=feedback.review_candidate(candidate['id'],decision='approve',reviewed_by='test-admin')
+    store.rows[0]['source_ref']=approved['published_ref']
 
     pack = context.retrieve(
         user_id="user-1",
@@ -481,7 +480,7 @@ def test_context_pack_uses_vector_channel_and_merges_duplicate_evidence(tmp_path
 
     item = next(
         item for item in pack["items"]
-        if item["source_ref"] == "project-memory:shared-1"
+        if item["source_ref"] == approved["published_ref"]
     )
     assert item["metadata"]["retrieval"]["channels"] == ["lexical", "vector"]
     assert set(item["metadata"]["retrieval"]["scores"]) >= {"lexical", "vector", "final"}

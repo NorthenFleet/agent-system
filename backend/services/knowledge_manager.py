@@ -10,7 +10,9 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
 
@@ -18,6 +20,9 @@ from typing import Any, Optional
 DEFAULT_VAULT_PATH = "~/工作桌面/knowledge"
 DEFAULT_INDEX_RELATIVE_PATH = "14-映射库-Maps/graph-index.json"
 DEFAULT_CONCEPT_MOC_RELATIVE_PATH = "03-概念库-Concepts/MOC-概念总索引.md"
+DEFAULT_INDEX_MAX_AGE_DAYS = 7.0
+FRESHNESS_CACHE_SECONDS = 60.0
+INDEX_LAG_TOLERANCE_SECONDS = 300.0
 TREE_SKIP_NAMES = {
     ".agents",
     ".claude",
@@ -42,6 +47,18 @@ class _Cache:
     data: Optional[dict[str, Any]] = None
 
 
+def _parse_index_time(value: Any) -> Optional[float]:
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        return parsed.timestamp()
+    return parsed.timestamp()
+
+
 class KnowledgeManager:
     def __init__(self, vault_path: str | None = None, index_path: str | None = None):
         self.vault_path = Path(
@@ -54,6 +71,7 @@ class KnowledgeManager:
             else self.vault_path / DEFAULT_INDEX_RELATIVE_PATH
         )
         self._cache = _Cache()
+        self._freshness_cache: Optional[tuple[float, dict[str, Any]]] = None
 
     def configure(self, vault_path: str | None = None, index_path: str | None = None) -> None:
         if vault_path is not None:
@@ -61,6 +79,7 @@ class KnowledgeManager:
         if index_path is not None:
             self.index_path = Path(os.path.expanduser(index_path))
         self._cache = _Cache()
+        self._freshness_cache = None
 
     def load_index(self) -> dict[str, Any]:
         if not self.index_path.exists():
@@ -93,7 +112,76 @@ class KnowledgeManager:
         stats["vault_path"] = str(self.vault_path)
         stats["index_path"] = str(self.index_path)
         stats["available"] = self.index_path.exists()
+        stats["freshness"] = self.index_freshness()
         return stats
+
+    def index_freshness(self, max_age_days: float | None = None, force: bool = False) -> dict[str, Any]:
+        """比较索引构建时间与笔记库最新修改时间，判断检索是否可能漏掉新笔记。"""
+        now = time.time()
+        if not force and self._freshness_cache and now - self._freshness_cache[0] < FRESHNESS_CACHE_SECONDS:
+            return self._freshness_cache[1]
+        try:
+            threshold = float(
+                max_age_days
+                if max_age_days is not None
+                else os.getenv("KNOWLEDGE_INDEX_MAX_AGE_DAYS", DEFAULT_INDEX_MAX_AGE_DAYS)
+            )
+        except (TypeError, ValueError):
+            threshold = DEFAULT_INDEX_MAX_AGE_DAYS
+
+        result: dict[str, Any] = {
+            "status": "missing",
+            "reason": "index_missing",
+            "build_time": None,
+            "age_days": None,
+            "lag_days": None,
+            "newest_note_at": None,
+            "note_count": 0,
+            "max_age_days": threshold,
+            "vault_path": str(self.vault_path),
+            "index_path": str(self.index_path),
+        }
+        if self.index_path.exists():
+            build_time = self.load_index().get("build_time")
+            build_ts = _parse_index_time(build_time)
+            newest_ts, note_count = self._newest_note_mtime()
+            result["build_time"] = build_time
+            result["note_count"] = note_count
+            if newest_ts:
+                result["newest_note_at"] = datetime.fromtimestamp(newest_ts).astimezone().isoformat(timespec="seconds")
+            if build_ts is None:
+                result["status"] = "stale"
+                result["reason"] = "index_build_time_missing"
+            else:
+                result["age_days"] = round(max(0.0, now - build_ts) / 86400, 2)
+                if newest_ts:
+                    result["lag_days"] = round(max(0.0, newest_ts - build_ts) / 86400, 2)
+                if newest_ts and newest_ts > build_ts + INDEX_LAG_TOLERANCE_SECONDS:
+                    result["status"] = "stale"
+                    result["reason"] = "vault_newer_than_index"
+                elif result["age_days"] > threshold:
+                    result["status"] = "stale"
+                    result["reason"] = "index_age_exceeded"
+                else:
+                    result["status"] = "fresh"
+                    result["reason"] = None
+        self._freshness_cache = (now, result)
+        return result
+
+    def _newest_note_mtime(self) -> tuple[float, int]:
+        newest = 0.0
+        count = 0
+        try:
+            from services.knowledge_indexer import iter_note_paths
+        except Exception:
+            return newest, count
+        for path in iter_note_paths(self.vault_path):
+            count += 1
+            try:
+                newest = max(newest, path.stat().st_mtime)
+            except OSError:
+                continue
+        return newest, count
 
     def directory_tree(
         self,
@@ -413,7 +501,7 @@ class KnowledgeManager:
             node_id = entity.get("id") or title
             nodes_by_id[node_id] = {
                 "id": node_id,
-                "title": title,
+                "title": entity.get("title") or title,
                 "type": entity.get("type", "文档"),
                 "path": entity.get("path", ""),
             }

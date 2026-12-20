@@ -137,6 +137,7 @@ def test_forbidden_candidate_hit_blocks_offline_gate(tmp_path, monkeypatch):
     assert gate["offline"]["checks"]["quality_gate_passed"] is False
 
 
+@pytest.mark.usefixtures("synthetic_mission_source")
 def test_approved_memories_generate_idempotent_unreviewed_drafts(tmp_path):
     database = str(tmp_path / "drafts.db")
     context = ContextRetrievalService(

@@ -1,0 +1,356 @@
+{
+  "schema_version": "openclaw-workbench-progress.v2",
+  "generated_at": "2026-11-08T16:02:52.954320+08:00",
+  "purpose": "approved implementation progress; not a native 3021 import request",
+  "remote_execution_performed": true,
+  "project_id": null,
+  "tasks": [
+    {
+      "id": "T01",
+      "title": "实际路径与版本清单",
+      "priority": "P1",
+      "batch": "A",
+      "status": "completed",
+      "depends_on": [],
+      "acceptance_criteria": [
+        "16/16 Agent路径可解释",
+        "main三个目录区分",
+        "未知Agent或解析失败不静默回落",
+        "元数据接口不泄露私人内容"
+      ],
+      "plan_section": "T01",
+      "completed_at": "2026-11-08T11:00:04.111473+00:00",
+      "implementation_commit": "145a4d2b247643fe537ed97ab08cbaec2bafe2e3",
+      "evidence_refs": [
+        "/Users/apple/工作桌面/Workspace/agent-system/docs/OPENCLAW-P1A-NATIVE-MEMORY-20261108.md",
+        "/private/tmp/agent-system-openclaw-p1a-evidence-20261108/final-verification.json"
+      ]
+    },
+    {
+      "id": "T02",
+      "title": "原生会话摘录适配",
+      "priority": "P1",
+      "batch": "A",
+      "status": "completed",
+      "depends_on": [
+        "T01"
+      ],
+      "acceptance_criteria": [
+        "当前原生存储可读",
+        "连续两轮增量去重",
+        "写入失败后游标不丢失",
+        "内部与工具消息不进入用户摘录",
+        "原生会话不截断或删除"
+      ],
+      "plan_section": "T02",
+      "completed_at": "2026-11-08T11:00:04.111473+00:00",
+      "implementation_commit": "145a4d2b247643fe537ed97ab08cbaec2bafe2e3",
+      "evidence_refs": [
+        "/Users/apple/工作桌面/Workspace/agent-system/docs/OPENCLAW-P1A-NATIVE-MEMORY-20261108.md",
+        "/private/tmp/agent-system-openclaw-p1a-evidence-20261108/final-verification.json"
+      ]
+    },
+    {
+      "id": "T03",
+      "title": "规则分层与版本回执",
+      "priority": "P1",
+      "batch": "B",
+      "status": "completed",
+      "depends_on": [
+        "T01"
+      ],
+      "acceptance_criteria": [
+        "4个试点新会话版本正确",
+        "托管区块外内容保留",
+        "规则冲突或超预算阻止发布",
+        "上下文回执可追溯与回滚"
+      ],
+      "plan_section": "T03",
+      "completed_at": "2026-11-09T23:40:31.654392+08:00",
+      "implementation_commit": "ac680c69126bc15c9350563a234aa8cdb904ccaa",
+      "evidence_refs": [
+        "/Users/apple/工作桌面/Workspace/agent-system/docs/OPENCLAW-P1B-T03-POLICY-RECEIPT-20261109.md",
+        "/private/tmp/agent-system-openclaw-t03-evidence-20261109/final-verification.json"
+      ],
+      "acceptance_results": {
+        "pilot_agents": [
+          "main",
+          "optimus",
+          "ironhide",
+          "inspector"
+        ],
+        "context_pack_ids": {
+          "main": "context-e66a9d6e6f5b",
+          "optimus": "context-4a4e46d0c053",
+          "ironhide": "context-985e9c06b8dc",
+          "inspector": "context-9a312ae173da"
+        },
+        "focused_tests_passed": 83,
+        "full_tests_passed": 1280,
+        "baseline_failures": 8,
+        "baseline_errors": 5,
+        "new_failures": 0
+      }
+    },
+    {
+      "id": "T04",
+      "title": "证据强制试点",
+      "priority": "P1",
+      "batch": "B",
+      "status": "completed",
+      "depends_on": [
+        "T03"
+      ],
+      "acceptance_criteria": [
+        "10类受控正负用例全部符合预期",
+        "试点缺证据不能完成",
+        "旧计划和重复回执不改变当前结果",
+        "已有严格策略不降级"
+      ],
+      "plan_section": "T04",
+      "completed_at": "2026-11-11T01:43:22.555682+08:00",
+      "implementation_commit": "16328ab9b5b1eba07e46f217fd28a5402065d8ce",
+      "evidence_refs": [
+        "/Users/apple/工作桌面/Workspace/agent-system/docs/OPENCLAW-P1B-T04-EVIDENCE-GATE-20261111.md",
+        "/private/tmp/agent-system-openclaw-t04-evidence-20261110/final-verification.json",
+        "/private/tmp/agent-system-openclaw-t04-evidence-20261110/acceptance-deployed/acceptance.json"
+      ],
+      "acceptance_results": {
+        "pilot_project_id": "proj-b098ac3dbf",
+        "pilot_agents": [
+          "main",
+          "optimus",
+          "ironhide",
+          "inspector"
+        ],
+        "scope_policy_version": "2026.11.11-pilot.1",
+        "native_policy_version": "2026.11.09-pilot.1",
+        "controlled_cases_passed": 10,
+        "controlled_case_names": [
+          "完整证据",
+          "缺证据",
+          "错误哈希",
+          "失效来源",
+          "旧计划回执",
+          "重复回执",
+          "仅委派ACK",
+          "显式验收失败",
+          "租约过期",
+          "范围外兼容"
+        ],
+        "focused_tests_passed": 212,
+        "full_tests_passed": 1357,
+        "baseline_failures": 8,
+        "baseline_errors": 5,
+        "new_failures": 0,
+        "source_files_verified": 13,
+        "business_messages_sent": 0,
+        "model_calls": 0
+      },
+      "follow_ups": [
+        {
+          "id": "T04-F01",
+          "priority": "P2",
+          "status": "deferred_minor",
+          "description": "远程工作区提示区分远程目标与本地验证报告；远程URI解析器尚未实现"
+        }
+      ]
+    },
+    {
+      "id": "T05",
+      "title": "提炼来源与跨库恢复",
+      "priority": "P1",
+      "batch": "B",
+      "status": "completed",
+      "depends_on": [
+        "T04"
+      ],
+      "acceptance_criteria": [
+        "未审核或失效内容不可进入权威检索",
+        "来源身份与版本复核",
+        "跨库入队失败可恢复",
+        "业务只执行1次且候选至多1条",
+        "交付与提炼状态分开"
+      ],
+      "plan_section": "T05",
+      "completed_at": "2026-11-16T07:21:37.427031+00:00",
+      "implementation_commit": "fdb1ed82a7746ca35e1e4dcec0890d206e5b3c0a",
+      "evidence_refs": [
+        "implementation-p1b-t05-20261116/28-final-verification.json",
+        "implementation-p1b-t05-20261116/15-deployed.json",
+        "docs/OPENCLAW-P1B-T05-MEMORY-SOURCE-RECOVERY-20261116.md",
+        "docs/review/openclaw-t05-20261116/final-verification.json"
+      ],
+      "acceptance_results": {
+        "source_files": 25,
+        "focused_tests_passed": 246,
+        "source_boundary_tests_passed": 72,
+        "deployed_shadow_source_tests_passed": 72,
+        "full_tests_passed": 1433,
+        "baseline_failures": 9,
+        "baseline_errors": 0,
+        "new_failures": 0,
+        "controlled_cases_passed": 9,
+        "pilot_agents": [
+          "main",
+          "optimus",
+          "ironhide",
+          "inspector"
+        ],
+        "task_backend": "postgresql",
+        "memory_backend": "isolated_sqlite",
+        "real_signed_graph_bridge": "passed",
+        "scope_policy_version": "2026.11.11-pilot.1",
+        "legacy_scope_withdrawals": 1,
+        "native_configuration_unchanged": true
+      }
+    },
+    {
+      "id": "T06",
+      "title": "能力与调度健康矩阵",
+      "priority": "P2",
+      "batch": "C",
+      "status": "completed",
+      "depends_on": [
+        "T01",
+        "T03"
+      ],
+      "acceptance_criteria": [
+        "16 Agent能力阶段可见",
+        "可用、加载、执行分开",
+        "禁用和缺依赖原因可解释",
+        "历史错误与当前状态分开"
+      ],
+      "plan_section": "T06",
+      "completed_at": "2026-11-16T11:50:13.856769+00:00",
+      "implementation_commit": "49e80f66b2810bee30470019aeaeebab5c48c4ad",
+      "evidence_refs": [
+        "docs/OPENCLAW-P2-T06-CAPABILITY-MATRIX-20261116.md",
+        "docs/review/openclaw-t06-20261116/final-verification.json",
+        "docs/review/openclaw-t06-20261116/capability-matrix.json"
+      ],
+      "acceptance_results": {
+        "T06": "completed",
+        "agents_verified": 16,
+        "source_files_verified": 4,
+        "focused_tests_passed": 58,
+        "capability_tests_passed": 54,
+        "full_tests_passed": 1487,
+        "baseline_failures": 9,
+        "new_failures": 0,
+        "native_reference_updates": 2,
+        "native_configuration_unchanged": true,
+        "pilot_rules_unchanged": true,
+        "role_permission_changes": 0,
+        "real_business_or_model_calls": 0,
+        "unauthenticated_capability_status": 401,
+        "health": {
+          "/health/live": 200,
+          "/health/ready": 200,
+          "/health": 200
+        },
+        "workers": {
+          "running": 2
+        },
+        "native_cron_jobs": 38,
+        "disabled_cron_jobs": 12,
+        "feishu_source_hashes_verified": 64,
+        "review_important_fixed": 9
+      }
+    },
+    {
+      "id": "T07",
+      "title": "项目和证据工作台视图",
+      "priority": "P2",
+      "batch": "C",
+      "status": "proposed",
+      "depends_on": [
+        "T04"
+      ],
+      "acceptance_criteria": [
+        "视图可由3021重建",
+        "编辑PROJECT.md不改变任务状态",
+        "证据链接与来源版本可核对"
+      ],
+      "plan_section": "T07"
+    },
+    {
+      "id": "T08",
+      "title": "审核记忆检索效果验收",
+      "priority": "P2",
+      "batch": "C",
+      "status": "proposed",
+      "depends_on": [
+        "T05"
+      ],
+      "acceptance_criteria": [
+        "审核现有35个草案并补足覆盖",
+        "权限和失效来源错误为0",
+        "相关样本Hit@5目标至少90%",
+        "引用有效率目标至少95%",
+        "不降低已有更严格门槛"
+      ],
+      "plan_section": "T08"
+    },
+    {
+      "id": "T09",
+      "title": "知识域shadow试点",
+      "priority": "P2",
+      "batch": "C",
+      "status": "proposed",
+      "depends_on": [
+        "T05",
+        "T08"
+      ],
+      "acceptance_criteria": [
+        "单项目单空间固定修订",
+        "shadow不改基线上下文",
+        "正式注入和自动Memory发布均为0",
+        "来源失效和跨范围访问阻断",
+        "备份可恢复"
+      ],
+      "plan_section": "T09"
+    },
+    {
+      "id": "T10",
+      "title": "TaskFlow引用对齐",
+      "priority": "P3",
+      "batch": "D",
+      "status": "proposed",
+      "depends_on": [
+        "T04",
+        "T06"
+      ],
+      "acceptance_criteria": [
+        "先证明实际detached需求",
+        "原生revision冲突可恢复",
+        "等待、恢复和取消正确",
+        "flow完成不能绕过3021门禁"
+      ],
+      "plan_section": "T10"
+    },
+    {
+      "id": "T11",
+      "title": "经验转规则或Skill提案",
+      "priority": "P3",
+      "batch": "D",
+      "status": "proposed",
+      "depends_on": [
+        "T03",
+        "T08"
+      ],
+      "acceptance_criteria": [
+        "可复现问题与变更前后评估",
+        "审查后发布",
+        "不自动扩权或后台改规则",
+        "可恢复上一源版本"
+      ],
+      "plan_section": "T11"
+    }
+  ],
+  "updated_at": "2026-11-16T11:50:13.856769+00:00",
+  "execution_scope": "P1-A T01/T02 and P1-B T03/T04",
+  "implementation_receipt": "docs/OPENCLAW-P1A-NATIVE-MEMORY-20261108.md",
+  "latest_implementation_receipt": "docs/OPENCLAW-P1B-T04-EVIDENCE-GATE-20261111.md",
+  "artifact_root": "/Users/apple/工作桌面/Workspace/agent-system"
+}

@@ -5,6 +5,18 @@ import { useAuthStore } from '@/stores/auth'
 
 const routes: RouteRecordRaw[] = [
   {
+    path: '/zhixing-rules',
+    name: 'ZhixingRules',
+    component: () => import('@/views/ZhixingRules.vue'),
+    meta: { requiresAuth: true, module: 'command-center' }
+  },
+  {
+    path: '/zhixing-receipts',
+    name: 'ZhixingReceipts',
+    component: () => import('@/views/ZhixingReceipts.vue'),
+    meta: { requiresAuth: true, module: 'command-center' }
+  },
+  {
     path: '/login',
     name: 'Login',
     component: () => import('@/views/Login.vue'),

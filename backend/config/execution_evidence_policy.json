@@ -1,0 +1,13 @@
+{
+  "schema_version": "execution-evidence-policy.v1",
+  "version": "2026.11.11-pilot.1",
+  "enabled": true,
+  "projects": [
+    {
+      "project_id": "proj-b098ac3dbf",
+      "task_types": ["analysis", "testing"],
+      "agent_ids": ["main", "optimus", "ironhide", "inspector"],
+      "artifact_root": "/Users/apple/工作桌面/Workspace/agent-system/data/command-center-artifacts"
+    }
+  ]
+}

@@ -51,6 +51,7 @@
 | 编号 | 分方案 | 总体路线归属 | 状态与边界 |
 | --- | --- | --- | --- |
 | SB-01 | [第二大脑知识子系统](SECOND-BRAIN-KNOWLEDGE-SUBSYSTEM-DESIGN.md) | Phase 2 知识/记忆产品化配套；Phase 3 上下文；Phase 4/5 成果回流 | 实施中；[SB0/SB1](SECOND-BRAIN-PHASE-SB0-SB1.md)、[SB2](SECOND-BRAIN-PHASE-SB2.md)及 [SB3 引用检索/shadow](SECOND-BRAIN-PHASE-SB3.md)核心工程与隔离验证完成；真实质量门禁待验收，正式注入关闭；[SB4 成果与运维恢复](SECOND-BRAIN-PHASE-SB4.md)工程验证完成，Memory 采用 export-only 降级，原生桥接/7 天试点待验收；[试点准备](SECOND-BRAIN-PILOT-PLAN.md)工具验证完成，[实际配置与基础预检](SECOND-BRAIN-PILOT-CONFIGURATION.md)通过，[空基线恢复与来源准备](SECOND-BRAIN-PILOT-READINESS.md)完成，[30 份文档入库与恢复](SECOND-BRAIN-PILOT-INTAKE.md)完成，候选待审核，试点尚未启动 |
+| OR-01 | [可靠运行与使用收益优化](SYSTEM-RELIABILITY-AND-VALUE-OPTIMIZATION-PLAN.md) | 全链运行收敛；知识使用、真实任务交付与收益验证 | 2026-11-08 [首批 O0/O1 工具与验证](SYSTEM-OPTIMIZATION-PHASE-O0-O1.md)已交付，积压业务决定/性能门禁待收敛；[实施清单](superpowers/plans/2026-11-08-system-reliability-and-value.md)待接续现有修复。基线 → 状态/积压 → 审核发布 → 真实交付 → 质量/收益 → 维护；不表示生产门禁已通过 |
 
 SB-01 形成“原始来源 → 候选知识 → 审核发布 → 引用检索 → 项目产出 → 成果回流”的闭环，补齐本总体方案 G2 的知识使用价值，并为 G1 跨系统证据回流提供来源治理。新增知识域使用 PostgreSQL 权威修订，Markdown/图谱/向量作为投影；现有外部笔记、长期记忆、写作正文和实验记录保持各自权威。
 
@@ -735,3 +736,56 @@ legacy_scheduled_tasks_router
 
 决策 4 / 5 已裁决（2026-09-22），Phase 0 收官、Phase 1 开工。
 DR4 增补（2026-10-08）：[工具调用控制与持久化回执](DECISION-ROUTING-PHASE-4.md) 核心实现和本地验证完成。逐调用复核租约、路径与预算，意图先提交、操作后留存回执；未闭合或未知副作用阻止隔离候选通过。开关默认关闭，真实模型、生产 PostgreSQL 并发、视觉验收与源仓库集成未执行。
+
+
+## OpenClaw工作台改造任务进度（2026-11-08）
+
+本表跟踪已批准子方案，不创建重复3021业务mission；编号T01/T02以该子方案为范围。
+
+| 任务 | 优先级 | 状态 | 验收结果 |
+|---|---|---|---|
+| T01 实际路径与版本清单 | P1-A | completed | 16/16清单、main路径区分、配置缓存失效、管理员只读接口及越界拒绝 |
+| T02 原生会话摘录适配 | P1-A | completed | 合成CLI增量2/0/1/0；实际94条后索引故障可恢复，随后两轮0条；游标/原生历史/MEMORY核验通过 |
+| T03—T05 规则分层、证据强制、提炼恢复 | P1-B | proposed | 按原设计依赖推进，未在本轮实施 |
+| T06—T11 | P2/P3 | proposed | 按原批准方案保留 |
+
+验收时间：2026-11-08T11:00:04.111473+00:00；专项77项通过。全量1194通过，另13项基线失败/错误无新增。[详细结果、边界和回滚](OPENCLAW-P1A-NATIVE-MEMORY-20261108.md)；[可核对的任务进度](openclaw-workbench-progress-20261108.json)；[任务和验收标准](superpowers/plans/2026-11-08-mac-mini-openclaw-workbench-plan.md)。
+
+
+## OpenClaw工作台 P1-B T03：规则分层与版本回执已验收
+
+T03 completed，规则 `2026.11.09-pilot.1`，代码 `ac680c69126bc15c9350563a234aa8cdb904ccaa`。main/optimus/ironhide/inspector的托管规则已发布；4个真实新会话完整加载AGENTS，Skills快照24/24/22/20匹配。最终场景题由Agent自主选择处理路径，标准答案仅本地比对，均无工具调用。4条最终版本回执落现有context_pack_items.metadata并回读。
+
+规划、执行和评估核对版本、原生整文件摘要与运行配置；变化要求走既有反馈/重新规划，不原地替换批准契约。必需规则不随可选记忆故障降级；发布/回滚使用私有签名journal恢复中断。用户提交的项目引用按实际task约束来源记录，不冒充已验证的注册库。83项相关测试通过，全量1280通过；8失败/5错误与基线一致，无新增失败。原生配置、非托管内容和Skill权限保留。
+
+详见 [T03实施、场景、回执与回滚](OPENCLAW-P1B-T03-POLICY-RECEIPT-20261109.md)。T01/T02/T03 completed；T04—T11仍为proposed。
+
+| 工作台子方案任务 | 批次 | 最新状态 |
+|---|---|---|
+| T01/T02 | P1-A | completed |
+| T03 规则分层与版本回执 | P1-B | completed |
+| T04 证据强制；T05 提炼来源与恢复 | P1-B | proposed |
+| T06—T11 | P2/P3 | proposed |
+
+进度以 [已批准计划](superpowers/plans/2026-11-08-mac-mini-openclaw-workbench-plan.md) 和 [结构化进度](openclaw-workbench-progress-20261108.json) 核对；未创建重复可执行业务mission。
+
+
+## OpenClaw工作台 P1-B T04：证据强制试点已验收
+
+T04 completed，scope `2026.11.11-pilot.1`，代码 `16328ab9b5b1eba07e46f217fd28a5402065d8ce`。真实项目 `proj-b098ac3dbf` 的新analysis/testing、L0/L1、显式side_effect=false在main/optimus/ironhide/inspector中强制；T03规则版本保持 `2026.11.09-pilot.1`。批准前冻结scope，绑定规划/执行context、稳定证据ID和规则/原生来源；当前目录物理报告验证SHA-256，交付逐步骤复查。缺证据/旧回执/ACK/显式失败/过期租约不能完成，范围外及既有strict行为保留。
+
+单次work_run先保留执行权，再初始化context；结果不明且已保留的失联尝试停止自动重跑。复用原work_run/租约/补偿和任务状态表；Inspector只补现有身份映射，不扩原生权限。候选及部署后各10类受控新任务通过，隔离数据库、4个Agent均覆盖，无模型调用、业务消息或Memory发布。212项聚焦通过，全量1357通过，8失败/5错误与基线逐项相同，无新增失败。13个文件已部署，健康三项200、两个Worker正常，原生配置和四AGENTS哈希不变。
+
+回退只显式停止新scope招募，保留已批准冻结契约和V2校验；不能直接退回忽略scope的旧代码。远程URI解析仍拒绝，通用远程工作提示与本地报告契约区分作为Minor T04-F01后续处理。
+
+详见 [T04实施、10类验收与回退](OPENCLAW-P1B-T04-EVIDENCE-GATE-20261111.md)。最新状态：T01—T04 completed；T05—T11 proposed。下方或前文各阶段旧结论均保留其原验收时间，以本节和结构化进度为当前状态。
+
+| 工作台子方案任务 | 批次 | 最新状态 |
+|---|---|---|
+| T01/T02 | P1-A | completed |
+| T03 规则分层与版本回执 | P1-B | completed |
+| T04 证据强制试点 | P1-B | completed |
+| T05 提炼来源、审核与恢复 | P1-B | proposed |
+| T06—T11 | P2/P3 | proposed |
+
+进度以 [已批准计划](superpowers/plans/2026-11-08-mac-mini-openclaw-workbench-plan.md) 和 [结构化进度](openclaw-workbench-progress-20261108.json) 核对；本轮未投递重复可执行业务mission。

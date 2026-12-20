@@ -1,0 +1,107 @@
+{
+  "exit": 0,
+  "data": {
+    "summary": {
+      "passed_cases": 9,
+      "task_backend": "postgresql",
+      "memory_backend": "isolated_sqlite",
+      "business_runs": 9,
+      "real_business_or_model_calls": 0,
+      "authoritative_memory_publications": 0,
+      "scope_policy_version": "2026.11.11-pilot.1",
+      "agents": [
+        "main",
+        "optimus",
+        "ironhide",
+        "inspector"
+      ],
+      "schema_bootstrap": "production_schema_only_no_rows",
+      "schema_sha256": "fb46414ea2ecc20e215843c6138c6eb93c8963435f659cc56ef70cba2cf80b4f",
+      "clean_cli_root_configuration_and_decoy_mirror": "passed"
+    },
+    "source_root": "/Users/apple/工作桌面/Workspace/agent-system",
+    "verified_at": "2026-11-16T07:15:17.336483+00:00",
+    "results": {
+      "valid_review": {
+        "passed": true,
+        "mission_id": "mission-c72d304d8fcb",
+        "agent_id": "main",
+        "business_runs": 1,
+        "delivery_status": "completed",
+        "handoff_status": "pending"
+      },
+      "missing_evidence": {
+        "passed": true,
+        "mission_id": "mission-3de7ea0b955f",
+        "agent_id": "optimus",
+        "business_runs": 1,
+        "delivery_status": "completed",
+        "handoff_status": "pending"
+      },
+      "pending_not_retrieved": {
+        "passed": true,
+        "mission_id": "mission-82e808243534",
+        "agent_id": "ironhide",
+        "business_runs": 1,
+        "delivery_status": "completed",
+        "handoff_status": "pending"
+      },
+      "source_withdrawal": {
+        "passed": true,
+        "mission_id": "mission-f58902d4e9cf",
+        "agent_id": "inspector",
+        "business_runs": 1,
+        "delivery_status": "completed",
+        "handoff_status": "pending"
+      },
+      "duplicate_review": {
+        "passed": true,
+        "mission_id": "mission-dcdac5a4c7cd",
+        "agent_id": "main",
+        "business_runs": 1,
+        "delivery_status": "completed",
+        "handoff_status": "pending"
+      },
+      "cross_scope": {
+        "passed": true,
+        "mission_id": "mission-4d99a4da8272",
+        "agent_id": "optimus",
+        "business_runs": 1,
+        "delivery_status": "completed",
+        "handoff_status": "pending"
+      },
+      "queue_recovery": {
+        "passed": true,
+        "mission_id": "mission-35a815474f87",
+        "agent_id": "ironhide",
+        "business_runs": 1,
+        "delivery_status": "completed",
+        "handoff_status": "completed"
+      },
+      "explicit_skip": {
+        "passed": true,
+        "mission_id": "mission-da502c0aceb4",
+        "agent_id": "inspector",
+        "business_runs": 1,
+        "delivery_status": "completed",
+        "handoff_status": "skipped"
+      },
+      "project_profile": {
+        "passed": true,
+        "mission_id": "mission-c695f21354f5",
+        "agent_id": "main",
+        "business_runs": 1,
+        "delivery_status": "completed",
+        "handoff_status": "pending"
+      }
+    },
+    "disposable_database": "agent_system_t05_test_20261116_e5e809d5",
+    "root": "/private/tmp/agent-system-openclaw-t05-evidence-20261116/acceptance-deployed",
+    "native_hashes": {
+      "inspector": "25a1fcda4c3a95e098245ee06f9f8e9ade2d2f048bc38f88097b52e82e7176af",
+      "ironhide": "14a2112880948ab8c5086766d31793402a9d12426f59c7dbe0c4872a9e4fb255",
+      "main": "f77ed87cb0cc3e00d99d682d35e10eba7e78f410ad5c2a2840b1c9839180a98b",
+      "optimus": "7644bf6fb34e9bea2fa820a5170ec98c495bf701119b8bf153ee8937de58ace2"
+    }
+  }
+}

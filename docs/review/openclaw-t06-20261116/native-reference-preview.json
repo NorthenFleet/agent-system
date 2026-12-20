@@ -1,0 +1,33 @@
+{
+  "exit": 0,
+  "data": {
+    "summary": {
+      "files": 2,
+      "compaction": "safeguard",
+      "permission_changes": 0
+    },
+    "plans": [
+      {
+        "name": "ratchet_knowledge_reference",
+        "path": "/Users/apple/.openclaw/workspace/agents/ratchet/workspace/AGENTS.md",
+        "before": "a1916246dbba7ef198004efdc0195cb5fe971ed8967e667b1406475c2ac68922",
+        "after": "4f12e6b1999d7a0f288dfd34f945eb1308488a554faed0411fc53b8c10e9900a",
+        "changed_occurrences": 2,
+        "mode": 420,
+        "change_kind": "literal_path_repair",
+        "rollback": "private byte-exact backup; preserve any later edit"
+      },
+      {
+        "name": "legacy_memory_technical_notice",
+        "path": "/Users/apple/.openclaw/workspace/memory-system-doc.md",
+        "before": "e0812be7e9cc1274c75d24622f03ae35958fb9b4069827d591acbc2a330f2670",
+        "after": "dbba5599cff6081e977c7892bcc776e23a7478feac5eed98f7e4b80a56df962c",
+        "changed_occurrences": 1,
+        "mode": 420,
+        "change_kind": "historical_migration_notice",
+        "rollback": "private byte-exact backup; preserve any later edit"
+      }
+    ],
+    "notice": "# 当前运行说明与历史迁移提示（2026-11-16）\n\n当前有效说明以 `/Users/apple/工作桌面/Workspace/agent-system/docs/OPENCLAW-P2-T06-CAPABILITY-MATRIX-20261116.md` 及同目录工作台设计为准。\n\n- 目前有16个显式Agent；实际工作区由原生清单解析，main为`~/.openclaw/workspace-main`。\n- 3021持有项目任务、证据与审核记忆；任务PostgreSQL与记忆SQLite分别管理，原生、图谱和Markdown是辅助通道。\n- 当前compaction为`safeguard`；摘录复用原生SQLite轨迹读取、v3游标和既有launchd，不截断或删除原生会话。\n- Skills发现、依赖、角色允许、历史会话加载和验证调用分别记录；旧数量不是当前能力。\n- 旧文中的“三层、13 Agent、default compaction、>500K自动截断”保留作历史材料，不能作为当前配置或执行依据。\n\n---\n\n## 历史正文（仅归档参考）\n\n"
+  }
+}

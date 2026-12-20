@@ -20,6 +20,65 @@ from services.command_center.errors import (
 
 
 class QueriesMixin:
+    def _memory_handoff_state(self,conn,mission_id,plan_version):
+        rows=conn.execute("SELECT event_type,metadata,created_at FROM mission_events WHERE mission_id=? AND event_type IN ('memory_handoff_decided','memory_handoff_attempt_decided','memory_handoff_queued','memory_handoff_completed','memory_handoff_attention','memory_handoff_attempted') ORDER BY created_at,id",(mission_id,)).fetchall()
+        intent=None;attempt=None;acks=[];last_attempt=''
+        for row in rows:
+            metadata=_loads(row['metadata'],{})
+            if metadata.get('plan_version')!=int(plan_version):continue
+            event=row['event_type']
+            if event=='memory_handoff_decided':intent=metadata
+            elif event=='memory_handoff_attempt_decided':attempt=metadata
+            elif event=='memory_handoff_attempted':last_attempt=row['created_at']
+            elif event in {'memory_handoff_queued','memory_handoff_completed','memory_handoff_attention'}:acks.append((event,metadata))
+        if not intent:
+            return dict(attempt) if attempt else {'mission_id':mission_id,'plan_version':int(plan_version),'status':'unrecorded'}
+        result={**intent,'last_attempt_at':last_attempt}
+        matching=[ack for ack in acks if ack[1].get('handoff_key')==intent.get('handoff_key')]
+        completed=[ack for ack in matching if ack[0]=='memory_handoff_completed']
+        ack=(completed or matching or [None])[-1]
+        if ack:
+            result['status']={'memory_handoff_completed':'completed','memory_handoff_queued':'queued','memory_handoff_attention':'attention'}[ack[0]]
+            result.update({key:ack[1].get(key) for key in ('job_id','job_status','reason') if key in ack[1]})
+        return result
+
+    def get_memory_handoff(self,mission_id):
+        with self.connect() as conn:
+            mission=self._require_mission(conn,mission_id)
+            return self._memory_handoff_state(conn,mission_id,mission['plan_version'])
+
+    def list_memory_handoffs(self,*,limit=20,mission_id=''):
+        with self.connect() as conn:
+            if mission_id:
+                mission=self._require_mission(conn,str(mission_id))
+                return [self._memory_handoff_state(conn,mission['id'],mission['plan_version'])]
+            # Apply the actionable limit after projecting acknowledgements.
+            # Historical skipped/completed intents must not starve later work.
+            values=[];cursor='';wanted=max(1,min(int(limit),500))
+            while True:
+                rows=conn.execute("""SELECT m.id,m.plan_version FROM orchestration_missions m
+                    WHERE m.status='completed' AND m.id>? AND EXISTS (
+                        SELECT 1 FROM mission_events e WHERE e.mission_id=m.id AND e.event_type='memory_handoff_decided')
+                    ORDER BY m.id LIMIT 100""",(cursor,)).fetchall()
+                if not rows:break
+                for row in rows:
+                    cursor=row['id']
+                    value=self._memory_handoff_state(conn,row['id'],row['plan_version'])
+                    if value['status'] in {'pending','queued'}:values.append(value)
+            values.sort(key=lambda value:(value.get('last_attempt_at') or '',value['mission_id']))
+            return values[:wanted]
+
+    def memory_handoff_inventory(self):
+        """Metadata-only audit; legacy unrecorded extraction cannot be invented."""
+        counts={}
+        with self.connect() as conn:
+            rows=conn.execute("SELECT id,plan_version FROM orchestration_missions WHERE status='completed'").fetchall()
+            for row in rows:
+                state=self._memory_handoff_state(conn,row['id'],row['plan_version'])['status']
+                counts[state]=counts.get(state,0)+1
+        return {'total_completed':sum(counts.values()),'by_status':counts,
+                'unrecorded_policy':'manual_review_only_no_business_or_model_replay'}
+
     def record_memory_event(
         self,
         mission_id: str,
@@ -35,6 +94,10 @@ class QueriesMixin:
             "memory_candidate_generation_failed",
             "memory_candidate_published",
             "memory_candidate_rejected",
+            "memory_handoff_queued",
+            "memory_handoff_completed",
+            "memory_handoff_attention",
+            "memory_handoff_attempted",
         }
         if event_type not in allowed:
             raise CommandCenterError(f"invalid memory event type: {event_type}")
@@ -46,7 +109,9 @@ class QueriesMixin:
                 or payload.get("job_id")
                 or event_type
             ]
-            identity = str(identities[0])
+            identity = str(payload.get('attempt_id') or identities[0])
+            if event_type=='memory_handoff_queued':
+                identity+=':'+str(payload.get('job_status') or '')+':'+str(payload.get('attempts') or 0)
             self._add_event(
                 conn,
                 mission_id,

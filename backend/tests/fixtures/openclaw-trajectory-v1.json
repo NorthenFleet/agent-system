@@ -1,0 +1,107 @@
+{
+  "manifest": {
+    "traceSchema": "openclaw-trajectory",
+    "schemaVersion": 1,
+    "generatedAt": "2026-11-08T09:15:26.388Z",
+    "traceId": "217f0d21-a006-49db-aabb-aec63b7ba43d",
+    "sessionId": "217f0d21-a006-49db-aabb-aec63b7ba43d",
+    "sessionKey": "agent:main:main",
+    "workspaceDir": "$WORKSPACE_DIR",
+    "leafId": "fixture-event-4",
+    "eventCount": 4,
+    "runtimeEventCount": 0,
+    "transcriptEventCount": 4,
+    "sourceFiles": {
+      "session": "***"
+    },
+    "contents": [
+      {
+        "path": "events.jsonl",
+        "mediaType": "application/x-ndjson",
+        "bytes": 2252
+      },
+      {
+        "path": "session-branch.json",
+        "mediaType": "application/json",
+        "bytes": 1811
+      }
+    ]
+  },
+  "branch": {
+    "header": null,
+    "leafId": "fixture-event-4",
+    "entries": [
+      {
+        "type": "message",
+        "id": "fixture-event-1",
+        "parentId": null,
+        "timestamp": "2026-11-08T09:00:01.000Z",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "合成验收消息：请记录本次原生会话读取与工作区路径验证。"
+            }
+          ],
+          "timestamp": 1794114000001
+        }
+      },
+      {
+        "type": "message",
+        "id": "fixture-event-2",
+        "parentId": "fixture-event-1",
+        "timestamp": "2026-11-08T09:00:02.000Z",
+        "message": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "合成验收回复：路径解析已确认，后续需要验证增量去重。"
+            }
+          ],
+          "timestamp": 1794114000002
+        }
+      },
+      {
+        "type": "message",
+        "id": "fixture-event-3",
+        "parentId": "fixture-event-2",
+        "timestamp": "2026-11-08T09:00:03.000Z",
+        "message": {
+          "role": "toolResult",
+          "content": [
+            {
+              "type": "text",
+              "text": "合成工具输出不得提炼进用户辅助记忆。"
+            }
+          ],
+          "timestamp": 1794114000003,
+          "toolCallId": "fixture-tool",
+          "toolName": "fixture"
+        }
+      },
+      {
+        "type": "message",
+        "id": "fixture-event-4",
+        "parentId": "fixture-event-3",
+        "timestamp": "2026-11-08T09:00:04.000Z",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "[Inter-session message] sourceTool=sessions_send 这是内部调度提示。"
+            }
+          ],
+          "timestamp": 1794114000004
+        }
+      }
+    ]
+  },
+  "provenance": {
+    "kind": "synthetic native CLI export",
+    "openclaw_version": "2026.8.2-zh.1",
+    "contains_real_conversation": false
+  }
+}

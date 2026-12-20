@@ -32,6 +32,13 @@ class PlanQualityService:
         for index, step in enumerate(steps, start=1):
             if not isinstance(step, dict):
                 continue
+            if 'required_evidence' in step and (not isinstance(step['required_evidence'], list) or
+                                               any(not isinstance(value, str) for value in step['required_evidence'])):
+                raise ValueError('required_evidence must be a string array')
+            alias = step.pop('required_evidence', None)
+            if isinstance(alias, list):
+                canonical = step.get('evidence_required') if isinstance(step.get('evidence_required'), list) else []
+                step['evidence_required'] = list(dict.fromkeys(str(v).strip() for v in [*canonical, *alias] if str(v).strip()))
             deterministic.defaults(step)
             code_workspace.defaults(step)
             task_type = str(step.get("task_type") or "general").strip().lower()

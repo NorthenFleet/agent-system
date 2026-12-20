@@ -25,6 +25,7 @@ from services.memory_retrieval_service import (
     RetrievalBatch,
     RetrievalScope,
 )
+from services.memory_candidate_source_service import MemoryCandidateSourceService, SourceRejectedError
 from unified_data_manager import UNIFIED_DB_PATH
 
 
@@ -430,8 +431,8 @@ class PgVectorMemoryStore:
 
 
 def ensure_vector_queue_schema(conn: sqlite3.Connection) -> None:
-    conn.executescript(
-        """
+    # Enqueue is part of the canonical review transaction; never auto-commit it.
+    schema = """
         CREATE TABLE IF NOT EXISTS memory_vector_index_jobs (
             id TEXT PRIMARY KEY,
             source_ref TEXT NOT NULL,
@@ -476,13 +477,17 @@ def ensure_vector_queue_schema(conn: sqlite3.Connection) -> None:
         CREATE INDEX IF NOT EXISTS idx_memory_vector_attempts_status
             ON memory_vector_index_attempts(status, started_at);
         """
-    )
+    for statement in schema.split(';'):
+        if statement.strip():
+            conn.execute(statement)
 
 
 def candidate_vector_document(
     candidate: dict[str, Any], published_ref: str, *, now: str
 ) -> MemoryVectorDocument:
     target_scope = str(candidate.get("target_scope") or "")
+    if target_scope=='profile' and str(published_ref).startswith('project-memory:'):
+        target_scope='project'
     source_type = {
         "profile": "profile_fact",
         "project": "project_memory",
@@ -500,11 +505,7 @@ def candidate_vector_document(
         ),
         content=str(candidate.get("content") or ""),
         user_id=str(candidate.get("user_id") or ""),
-        project_id=(
-            str(candidate.get("project_id") or "")
-            if target_scope in {"project", "agent"}
-            else ""
-        ),
+        project_id=str(candidate.get('project_id') or '') if candidate.get('mission_id') or target_scope in {'project','agent'} else '',
         agent_id=str(candidate.get("agent_id") or "") if target_scope == "agent" else "",
         importance=str(candidate.get("importance") or "normal"),
         confidence=float(candidate.get("confidence") or 1.0),
@@ -640,8 +641,10 @@ class ApprovedMemoryVectorService:
         provider: Optional[EmbeddingProvider] = None,
         store: Optional[VectorMemoryStore] = None,
         enabled: Optional[bool] = None,
+        source_service: Optional[MemoryCandidateSourceService] = None,
     ):
         self.db_path = db_path
+        self.source_service = source_service or MemoryCandidateSourceService()
         raw_enabled = os.getenv("MEMORY_VECTOR_ENABLED")
         self._explicitly_disabled = enabled is False or (
             enabled is None and raw_enabled is not None and not _enabled(raw_enabled)
@@ -965,16 +968,25 @@ class ApprovedMemoryVectorService:
                 )
             else:
                 document = MemoryVectorDocument.from_payload(payload)
+                self._check_source(document)
                 embedding = self.provider.embed([document.embedding_text])[0]
+                self._check_source(document)
                 self.store.upsert(
                     document,
                     embedding,
                     model=self.provider.model,
                     dimension=self.provider.dimension,
                 )
+                try:
+                    self._check_source(document)
+                except SourceRejectedError:
+                    # Best-effort immediate cleanup; the durable lifecycle delete
+                    # is the recovery path if this projection store is offline.
+                    self.store.delete(document.source_ref,user_id=document.user_id)
+                    raise
         except Exception as exc:
             attempts = int(row["attempts"] or 0)
-            terminal = attempts >= VECTOR_JOB_MAX_ATTEMPTS
+            terminal = exc.permanent if isinstance(exc,SourceRejectedError) else attempts >= VECTOR_JOB_MAX_ATTEMPTS
             retry_at = (datetime.now(timezone.utc) + timedelta(seconds=min(300, 2 ** min(attempts, 8)))).isoformat()
             with self.connect(immediate=True) as conn:
                 conn.execute(
@@ -1032,6 +1044,13 @@ class ApprovedMemoryVectorService:
             "source_ref": str(row["source_ref"]),
         }
 
+    def _check_source(self, document):
+        with self.connect(immediate=True) as conn:
+            proof=self.source_service.admit_reference(conn,document.source_ref,user_id=document.user_id,
+                project_id=document.project_id,agent_id=document.agent_id,content=document.content,require_reviewed=True)
+        if not proof.valid:
+            raise SourceRejectedError(proof)
+
     @staticmethod
     def load_approved_documents(
         conn: sqlite3.Connection,
@@ -1058,6 +1077,7 @@ class ApprovedMemoryVectorService:
                 source_ref=f"fact:{row['id']}", source_type="profile_fact",
                 title=str(row["fact_key"]), content=str(row["fact_value"]),
                 user_id=str(row["user_id"]), importance=str(row["importance"]),
+                project_id=str(metadata.get('project_id') or ''),
                 confidence=float(row["confidence"]), updated_at=str(row["updated_at"]),
                 metadata=metadata,
             ))

@@ -1,0 +1,42 @@
+{
+  "schema_version": "t05-public-evidence.v1",
+  "implementation_commit": "fdb1ed82a7746ca35e1e4dcec0890d206e5b3c0a",
+  "files": [
+    {
+      "file": "final-verification.json",
+      "sha256": "5be0667c03d4d79fae16437cc423f718127f72bd2451347c7b7ba170c7a68629",
+      "bytes": 28864
+    },
+    {
+      "file": "review-decisions.md",
+      "sha256": "8f5d7d53931c576a57d84fbcd2a87ad0b70897fbbfe5618842a420fb86df0f4a",
+      "bytes": 4642
+    },
+    {
+      "file": "baseline-comparison.json",
+      "sha256": "44fac2b592ed1d0a1a62953a56bb219c52a8bc11d3391b60e867e612e69034e9",
+      "bytes": 1681
+    },
+    {
+      "file": "controlled-acceptance.json",
+      "sha256": "dff587bffa1cd2e7ccba2674983dcda1ee8bf2c94d3dae5d88d02424fa65ab38",
+      "bytes": 3597
+    },
+    {
+      "file": "deployed-focused.json",
+      "sha256": "6ae3a1c9891ef924ff042d09fd23aab8eb8d22c8446348606344f3a4ad88cc8e",
+      "bytes": 2739
+    },
+    {
+      "file": "deployed-shadow-source.json",
+      "sha256": "c3153b4afee789eb940ea548e2341a4a56d43e1792dd34d638656e5be46b132d",
+      "bytes": 763
+    },
+    {
+      "file": "graph-bridge.json",
+      "sha256": "92fea6d49fc1ddad7c076cc0aa25313fe321141b641b66d9e07d44ca1ed1b23c",
+      "bytes": 519
+    }
+  ],
+  "private_database_exported": false
+}

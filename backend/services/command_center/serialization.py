@@ -128,6 +128,7 @@ class SerializationMixin:
                 order_index = index
             by_order[order_index] = raw_step
         contract_fields = (
+            "evidence_scope",
             "phase",
             "objective",
             "required_tools",
@@ -246,6 +247,7 @@ class SerializationMixin:
         item = dict(row)
         item["requires_approval"] = bool(item["requires_approval"])
         item["context"] = _loads(item.pop("context_json", "{}"), {})
+        item['memory_handoff']=self._memory_handoff_state(conn,item['id'],item['plan_version'])
         mission_run = self._ensure_mission_run(conn, item["id"])
         item["mission_run"] = self._serialize_mission_run(mission_run)
         conversation = conn.execute(

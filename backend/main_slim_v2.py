@@ -22,6 +22,7 @@ from routers._slim_helpers import _is_legacy_admin_write, require_admin_request
 from routers.auth_router import router as auth_router
 from routers.scheduler_router import router as scheduler_router
 from routers.memory_router import router as memory_router
+from routers.agent_runtime_router import router as agent_runtime_router
 from routers.graph_memory_router import router as graph_memory_router
 from routers.finance_workflow import router as finance_workflow_router
 from services.memory_runtime_config import public_memory_runtime_configuration
@@ -134,6 +135,7 @@ register_api_routes(app)
 app.include_router(auth_router)
 app.include_router(scheduler_router)
 app.include_router(memory_router)
+app.include_router(agent_runtime_router)
 app.include_router(graph_memory_router)
 app.include_router(finance_workflow_router)
 

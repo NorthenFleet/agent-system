@@ -1,8 +1,9 @@
 <template>
   <div class="project-hub-page">
-    <section class="hub-summary">
+    <section v-if="overview" class="hub-summary">
       <div class="hub-summary-main">
-        <h2>项目中枢</h2>
+        <h2>项目概览</h2>
+        <el-button text type="primary" @click="overview = false">返回项目工作台</el-button>
         <p>统一组织程序开发、文档、财务、知识和专业产品，让智能体团队围绕项目完成工作闭环。</p>
       </div>
       <div class="hub-metrics">
@@ -22,6 +23,7 @@
     </section>
 
     <el-skeleton v-if="loading" :rows="8" animated />
+    <ProjectWorkbench v-else-if="!overview" :projects="projects" :load-error="loadError" @overview="overview = true" @retry="loadProjects" />
     <section v-else class="project-grid">
       <article v-for="project in projects" :key="project.id" class="project-panel">
         <header class="project-panel-head">
@@ -411,6 +413,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Setting } from '@element-plus/icons-vue'
 import { getProjects, updateProject, type Project } from '@/api/projects'
+import ProjectWorkbench from '@/components/ProjectWorkbench.vue'
 import type { ApiRequestError } from '@/api/client'
 import {
   bindProjectMissionPlanning,
@@ -446,6 +449,8 @@ interface ProjectModuleTile {
 const router = useRouter()
 const loading = ref(false)
 const projects = ref<Project[]>([])
+const overview = ref(false)
+const loadError = ref(false)
 const moduleDialogVisible = ref(false)
 const savingModules = ref(false)
 const moduleProject = ref<Project>()
@@ -1053,10 +1058,12 @@ function formatMissionTime(value?: string) {
 
 async function loadProjects() {
   loading.value = true
+  loadError.value = false
   try {
     const data = await getProjects()
     projects.value = data.projects || []
   } catch {
+    loadError.value = true
     ElMessage.error('项目数据加载失败')
   } finally {
     loading.value = false

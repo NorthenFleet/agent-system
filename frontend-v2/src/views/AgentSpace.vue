@@ -9,6 +9,15 @@
         <span>OpenClaw</span>
       </button>
       <div class="header-actions">
+        <button v-if="inbox?.available" class="inbox-entry" type="button" aria-haspopup="dialog"
+                :title="inbox.problem ? '部分事项暂时无法读取，点击查看' : '查看知行图谱变更和规则建议'"
+                @click="inbox.open()">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 17h16c-2-2-2-4-2-7a6 6 0 0 0-12 0c0 3 0 5-2 7ZM10 20a2.3 2.3 0 0 0 4 0M12 2v2"/>
+          </svg>
+          待我确认
+          <b :class="{new: inbox.unread}">{{ inbox.count || (inbox.problem ? '!' : 0) }}</b>
+        </button>
         <button type="button" class="text-button" @click="router.push('/command-center')">进入任务工作台</button>
         <button type="button" class="avatar-button" @click="router.push('/agents')" aria-label="查看智能体团队">🤖</button>
       </div>
@@ -64,6 +73,8 @@
             <span v-else>↑</span>
           </button>
         </div>
+        <ZhixingGuide v-model="zhixingFocus" :mode="mode" :disabled="submitting"
+                      :preview="zhixingPreview" :initial-domain="initialDomain" dark />
       </section>
 
       <div class="workspace-row">
@@ -89,15 +100,18 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, inject, onMounted, ref, watch, type Ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { createCommandCenterMission, getCommandCenterSummary } from '@/api/commandCenter'
 import { getProjects, type Project } from '@/api/projects'
-
-type MissionMode = 'software' | 'document'
+import ZhixingGuide from '@/components/ZhixingGuide.vue'
+import { asDomain, zhixingContext, type MissionMode, type ZhixingFocus } from '@/utils/zhixing'
 
 const router = useRouter()
+const inbox = inject<Ref<{ available:boolean; count:number; problem:boolean; unread:boolean; open:()=>void } | undefined>>('zhixing-inbox', ref())
+const zhixingPreview = computed(() => asDomain(router.currentRoute?.value?.query.zhixing))
+const zhixingFocus = ref<ZhixingFocus>('')
 const objective = ref('')
 const mode = ref<MissionMode>('document')
 const projectId = ref('')
@@ -169,9 +183,11 @@ async function submitMission() {
       title: objective.value.trim().slice(0, 80),
       objective: objective.value.trim(),
       project_id: projectId.value,
-      mission_type: mode.value
+      mission_type: mode.value,
+      ...zhixingContext(zhixingFocus.value)
     })
     objective.value = ''
+    zhixingFocus.value = ''
     try { sessionStorage.removeItem('agent-space-draft') } catch { /* Optional draft storage. */ }
     ElMessage.success('任务已交给擎天柱，正在生成执行计划')
     await router.push({ path: '/command-center', query: { mission_id: mission.id } })
@@ -189,16 +205,26 @@ watch(mode, () => {
     ElMessage.info('任务模式已切换，请重新确认所属项目；需求草稿已保留')
   }
 })
+let initialDomain: ZhixingFocus = ''
 try {
   const draft = JSON.parse(sessionStorage.getItem('agent-space-draft') || 'null')
   if (draft && typeof draft.objective === 'string') {
     objective.value = draft.objective
     mode.value = draft.mode === 'software' ? 'software' : 'document'
     projectId.value = typeof draft.projectId === 'string' ? draft.projectId : ''
+    zhixingFocus.value = asDomain(draft.zhixingFocus)
+  } else if (!draft) {
+    initialDomain = zhixingPreview.value
+    if (initialDomain === 'software') mode.value = 'software'
   }
 } catch { /* Storage may be unavailable or contain an old draft. */ }
-watch([objective, mode, projectId], () => {
-  try { sessionStorage.setItem('agent-space-draft', JSON.stringify({ objective: objective.value, mode: mode.value, projectId: projectId.value })) } catch { /* Keep editing without storage. */ }
+watch([objective, mode, projectId, zhixingFocus], () => {
+  if (submitting.value && !objective.value) return
+  try {
+    sessionStorage.setItem('agent-space-draft', JSON.stringify({
+      objective: objective.value, mode: mode.value, projectId: projectId.value, zhixingFocus: zhixingFocus.value
+    }))
+  } catch { /* Keep editing without storage. */ }
 })
 onMounted(loadSpace)
 </script>
@@ -213,6 +239,11 @@ onMounted(loadSpace)
 .brand { display: inline-flex; align-items: center; gap: 9px; padding: 0; font-size: 16px; font-weight: 750; letter-spacing: .02em; background: transparent; }
 .brand-mark { color: #9f7bff; font-size: 23px; line-height: 1; filter: drop-shadow(0 0 10px rgba(159,123,255,.7)); }
 .header-actions { display: flex; gap: 12px; align-items: center; }
+.inbox-entry {display:inline-flex;align-items:center;gap:7px;padding:7px 11px;color:#ede8ff;background:#9071df24;border:1px solid #bda4fe52;border-radius:11px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
+.inbox-entry:hover,.inbox-entry:focus-visible {background:#a08bea45}
+.inbox-entry b {font-size:12px;min-width:20px;line-height:20px;border-radius:10px;background:#e4dafa;color:#34235d}
+.inbox-entry b.new {background:#ffbb72;color:#482910;box-shadow:0 0 0 3px #ffbb721c}
+@media(max-width:420px){.header-actions {gap:6px}.inbox-entry {gap:5px;padding:6px 8px;font-size:12px}.inbox-entry svg{display:none}.brand{font-size:14px;gap:5px}}
 .text-button { background: rgba(255,255,255,.07); padding: 9px 14px; border-radius: 10px; color: rgba(255,255,255,.78); font-size: 13px; transition: .2s; }
 .text-button:hover { color: #fff; background: rgba(255,255,255,.14); }
 .avatar-button { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: rgba(255,255,255,.12); font-size: 17px; }

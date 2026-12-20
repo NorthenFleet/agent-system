@@ -28,6 +28,8 @@ from services.command_center.errors import (
     InvalidMissionTransition,
     MissionNotFound,
 )
+from services.agent_policy_service import AgentPolicyError, PolicyVersionChanged
+from services.evidence_scope_policy import resolve_evidence_scope, context_binding_snapshot
 
 
 class StepExecutionMixin:
@@ -46,29 +48,61 @@ class StepExecutionMixin:
             """,
             (step["mission_id"], step["plan_version"]),
         ).fetchone()
-        flow_key = str(workflow["flow_key"] if workflow else "general")
-        highest_risk = str(workflow["highest_risk"] if workflow else "L1")
-        pilot_eligible = bool(
-            workflow
-            and workflow["runtime"] == "langgraph"
-            and flow_key in {"document", "research"}
-            and highest_risk in {"L0", "L1"}
-        )
-        enforced = mode == "strict" or (mode == "pilot" and pilot_eligible)
-        return {
-            "mode": mode,
-            "enforced": enforced,
-            "reason": (
-                "strict_mode"
-                if mode == "strict"
-                else "eligible_langgraph_pilot"
-                if pilot_eligible
-                else "shadow_observation"
-            ),
-            "flow_key": flow_key,
-            "highest_risk": highest_risk,
-            "runtime": str(workflow["runtime"] if workflow else "legacy"),
-        }
+        return resolve_evidence_scope(step, dict(workflow) if workflow else {}, {
+            'mode': mode, 'deterministic_enforced': step.get('executor') in {deterministic.EXECUTOR, code_workspace.EXECUTOR}})
+
+    def _current_evidence_binding(self, conn, step, *, rendered_context=None):
+        mission = self._require_mission(conn, step['mission_id'])
+        scope = step.get('evidence_scope') or {}
+        errors = []
+        if scope.get('project_id') != str(mission['project_id'] or ''):
+            errors.append('receipt binding project differs from approved scope')
+        row = conn.execute("SELECT * FROM mission_context_bindings WHERE mission_id=? AND plan_version=? AND step_id=? AND purpose='execution'",
+                           (step['mission_id'], step['plan_version'], step['id'])).fetchone()
+        if not row:
+            return None, [*errors, 'receipt binding execution context is missing']
+        if rendered_context is not None and context_binding_snapshot(rendered_context) != context_binding_snapshot(row):
+            errors.append('receipt binding changed after context was rendered')
+        receipt = (_loads(row['retrieval_health_json'], {}).get('agent_policy') or {}).get('receipt') or {}
+        planning = context_binding_snapshot(conn.execute(
+            "SELECT * FROM mission_context_bindings WHERE mission_id=? AND plan_version=? AND step_id='' AND purpose='planning'",
+            (step['mission_id'], step['plan_version'])).fetchone())
+        frozen = scope.get('planning_context')
+        if not frozen or planning != frozen or not planning.get('context_pack_id') or planning.get('status') not in {'ready', 'empty'}:
+            errors.append('receipt binding planning snapshot is missing or changed after approval')
+        planned_policy = (frozen or {}).get('policy') or {}
+        if not planned_policy.get('policy_version'):
+            errors.append('receipt binding approved planning rule version is missing')
+        for key in ('policy_version', 'manifest_sha256', 'common_sha256', 'native_projection_hashes', 'runtime_config_fingerprint'):
+            if key in planned_policy and receipt.get(key) != planned_policy[key]:
+                errors.append('receipt binding rule source differs from approved planning: ' + key)
+        if not receipt.get('policy_version') or not re.fullmatch(r'[0-9a-f]{64}', str(receipt.get('policy_hash') or '')):
+            errors.append('receipt binding has no verified rule version')
+        if row['agent_id'] != step['agent_id'] or row['status'] not in {'ready', 'empty'} or not row['context_pack_id']:
+            errors.append('receipt binding execution scope is unavailable')
+        expected = {'mission_id': step['mission_id'], 'project_id': str(mission['project_id'] or ''),
+            'plan_version': int(step['plan_version']), 'step_id': step['id'], 'work_run_id': step.get('work_run_id'),
+            'binding_id': row['id'], 'context_pack_id': row['context_pack_id'],
+            'context_pack_version': int(row['context_pack_version']),
+            'policy_version': receipt.get('policy_version'), 'policy_hash': receipt.get('policy_hash')}
+        return expected, errors
+
+    def get_execution_receipt_binding(self, step_id, *, context_binding):
+        """Worker captures the canonical binding BEFORE executing, never after a reply."""
+        with self.connect() as conn:
+            row = conn.execute('SELECT * FROM mission_steps WHERE id=?', (step_id,)).fetchone()
+            if not row:
+                raise CommandCenterError('receipt step not found')
+            step = self._serialize_step(row)
+            self._attach_plan_step_contract(conn, step)
+            if not (step.get('evidence_scope') or {}).get('enforced'):
+                return None
+            if context_binding is None:
+                raise PolicyVersionChanged('scoped execution has no rendered context binding')
+            expected, errors = self._current_evidence_binding(conn, step, rendered_context=context_binding)
+            if errors:
+                raise PolicyVersionChanged('; '.join(errors))
+            return expected
 
     @staticmethod
     def _record_fingerprint(*values: Any) -> str:
@@ -84,6 +118,7 @@ class StepExecutionMixin:
         actor: str,
     ) -> None:
         mission_run = self._ensure_mission_run(conn, str(step["mission_id"]))
+        binding = result.get('receipt_binding') if (result.get('execution_quality') or {}).get('scope_enforced') else None
         artifact_ids: dict[str, str] = {}
         for artifact in result.get("artifacts") or []:
             if not isinstance(artifact, dict):
@@ -119,7 +154,7 @@ class StepExecutionMixin:
                     str(artifact.get("uri") or "")[:2000],
                     str(artifact.get("content_hash") or "")[:128],
                     fingerprint,
-                    _json(artifact.get("metadata") or {}),
+                    _json({**(artifact.get("metadata") or {}), **({'execution_binding': binding} if binding else {})}),
                     _iso(),
                 ),
             )
@@ -133,6 +168,7 @@ class StepExecutionMixin:
         for evidence in result.get("evidence") or []:
             if not isinstance(evidence, dict):
                 continue
+            artifact_id = artifact_ids.get(str(evidence.get('artifact_key') or ''))
             fingerprint = self._record_fingerprint(
                 step["mission_id"],
                 step["plan_version"],
@@ -140,9 +176,7 @@ class StepExecutionMixin:
                 evidence.get("evidence_type"),
                 evidence.get("source_ref"),
                 evidence.get("summary"),
-            )
-            artifact_id = artifact_ids.get(
-                str(evidence.get("artifact_key") or "")
+                *([evidence.get('requirement_id'), artifact_id, binding] if binding else []),
             )
             conn.execute(
                 """
@@ -168,7 +202,8 @@ class StepExecutionMixin:
                     _iso(),
                     float(evidence.get("confidence", 1.0)),
                     fingerprint,
-                    _json(evidence.get("metadata") or {}),
+                    _json({**(evidence.get("metadata") or {}), **({'execution_binding': binding,
+                          'requirement_id': evidence.get('requirement_id')} if binding else {})}),
                 ),
             )
 
@@ -402,6 +437,7 @@ class StepExecutionMixin:
         actor: str,
         lease_token: str,
         _connection=None,
+        _policy_failure: AgentPolicyError | None = None,
     ) -> dict[str, Any]:
         with nullcontext(_connection) if _connection is not None else self.connect(immediate=True) as conn:
             step = conn.execute("SELECT * FROM mission_steps WHERE id=?", (step_id,)).fetchone()
@@ -412,9 +448,17 @@ class StepExecutionMixin:
             result = dict(result)
             result.pop("decision_shadow", None)
             result.pop("recovery_control", None)
+            if _policy_failure is not None and (success or not isinstance(_policy_failure, AgentPolicyError)):
+                raise CommandCenterError("invalid trusted policy failure")
             step_contract = self._serialize_step(step)
             self._attach_plan_step_contract(conn, step_contract)
             enforcement = self._execution_enforcement(conn, step_contract)
+            scope_replan_detail = ''
+            if enforcement.get('scope_enforced'):
+                expected, errors = self._current_evidence_binding(conn, step_contract)
+                enforcement = {**enforcement, 'expected_binding': expected, 'binding_errors': errors}
+                if errors or (result.get('receipt_binding') is not None and result['receipt_binding'] != expected):
+                    scope_replan_detail = '; '.join(errors) or 'receipt binding changed during execution'
             if step["executor"] in {deterministic.EXECUTOR, code_workspace.EXECUTOR}:
                 enforcement = {**enforcement, "mode": "strict", "enforced": True}
             result = execution_evidence_service.enrich_result(
@@ -485,6 +529,11 @@ class StepExecutionMixin:
                 if stop_reason:
                     retry_evidence = retry_protocol = False
                     result["recovery_control"] = {"enforced": True, "requires_replan": True, "reason_code": stop_reason}
+            if _policy_failure is not None or scope_replan_detail:
+                retry_evidence = retry_protocol = False
+                result["recovery_control"] = {"enforced": True, "requires_replan": True,
+                                              "reason_code": "agent_policy_replan_required" if _policy_failure else "evidence_binding_replan_required",
+                                              "detail": str(_policy_failure) if _policy_failure else scope_replan_detail}
             next_status = (
                 "completed"
                 if effective_success
@@ -604,11 +653,20 @@ class StepExecutionMixin:
             """,
             (mission["id"], mission["plan_version"]),
         ).fetchall()
-        sample_step = self._serialize_step(steps[0]) if steps else {
+        contracts = [self._serialize_step(row) for row in steps]
+        for contract in contracts:
+            self._attach_plan_step_contract(conn, contract)
+        scopes = [self._execution_enforcement(conn, contract) for contract in contracts]
+        sample_step = contracts[0] if contracts else {
             "mission_id": mission["id"],
             "plan_version": mission["plan_version"],
         }
         enforcement = self._execution_enforcement(conn, sample_step)
+        any_enforced = any(scope['enforced'] for scope in scopes) or enforcement['enforced']
+        if any(scope['mode'] == 'strict' for scope in scopes):
+            enforcement = {**enforcement, 'mode': 'strict'}
+        elif any(scope.get('scope_enforced') for scope in scopes):
+            enforcement = {**enforcement, 'mode': 'pilot'}
         gate_rows = conn.execute(
             """
             SELECT * FROM mission_acceptance_gates
@@ -620,12 +678,23 @@ class StepExecutionMixin:
         by_step = {row["step_id"]: row for row in gate_rows}
         blockers: list[str] = []
         warnings: list[str] = []
-        for step in steps:
-            gate = by_step.get(step["id"])
+        for contract, scope in zip(contracts, scopes):
+            gate = by_step.get(contract["id"])
+            findings = []
             if not gate:
-                blockers.append(f"步骤 {step['title']} 缺少执行验收记录")
+                findings.append(f"步骤 {contract['title']} 缺少执行验收记录")
             elif not bool(gate["accepted"]):
-                blockers.append(f"步骤 {step['title']} 未通过执行验收")
+                findings.append(f"步骤 {contract['title']} 未通过执行验收")
+            hard = bool(gate and _loads(gate['details_json'], {}).get('hard_blockers'))
+            if scope.get('scope_enforced'):
+                if contract['status'] != 'completed':
+                    findings.append(f"步骤 {contract['title']} 尚未完成")
+                else:
+                    expected, errors = self._current_evidence_binding(conn, contract)
+                    refreshed = execution_evidence_service.evaluate(contract, contract.get('result') or {}, success=True,
+                        enforcement={**scope, 'expected_binding': expected, 'binding_errors': errors})
+                    findings.extend(refreshed.get('blockers') or [])
+            (blockers if scope['enforced'] or hard else warnings).extend(findings)
 
         artifact_count = conn.execute(
             """
@@ -642,13 +711,9 @@ class StepExecutionMixin:
             (mission["id"], mission["plan_version"]),
         ).fetchone()["count"]
         if steps and not artifact_count:
-            blockers.append("任务没有持久化交付物")
+            (blockers if any_enforced else warnings).append("任务没有持久化交付物")
         if steps and not evidence_count:
-            blockers.append("任务没有持久化执行证据")
-
-        if not enforcement["enforced"]:
-            warnings = blockers
-            blockers = []
+            (blockers if any_enforced else warnings).append("任务没有持久化执行证据")
         unresolved_compensations = conn.execute(
             """
             SELECT COUNT(*) AS count
@@ -661,12 +726,13 @@ class StepExecutionMixin:
             blockers.append(
                 f"任务存在 {unresolved_compensations} 个未完成的副作用补偿"
             )
-        gate_enforced = bool(enforcement["enforced"] or unresolved_compensations)
+        gate_enforced = bool(any_enforced or blockers or unresolved_compensations)
         quality = {
             "status": "blocked" if blockers else "warning" if warnings else "pass",
             "score": max(0, 100 - len(blockers) * 30 - len(warnings) * 8),
             "mode": enforcement["mode"],
             "enforced": gate_enforced,
+            "scope_policy_versions": sorted({scope['policy_version'] for scope in scopes if scope.get('policy_version')}),
             "accepted": not blockers,
             "blockers": blockers,
             "warnings": warnings,

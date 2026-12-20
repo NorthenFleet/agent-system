@@ -331,6 +331,18 @@
             <p>{{ selectedMission.objective }}</p>
           </details>
 
+          <details v-if="guidance" :key="'zhixing-' + selectedMission.id" class="guidance-record">
+            <summary>知行图谱 v{{ guidance.version }} · {{ guidance.labels }} · 查看本次任务规则</summary>
+            <p>{{ guidance.content }}</p>
+            <small>创建时引用{{ guidance.status === 'snapshot' ? '图谱快照' : '在线图谱' }} · SHA-256 {{ guidance.sha256 }}</small>
+          </details>
+          <p v-else-if="guidanceUnavailable" class="guidance-record">本次任务未能绑定知行图谱规则，仍按原有任务约束和审批流程处理。</p>
+
+          <a v-if="selectedMission.plan_version" class="receipt-link" target="_blank" rel="noopener noreferrer"
+             :href="'/zhixing-receipts?mission_id=' + encodeURIComponent(selectedMission.id) + '&plan_version=' + selectedMission.plan_version">
+            查看知行图谱中的执行结果与验收证据 ↗
+          </a>
+
           <section id="mission-governance" class="governance-overview" aria-label="规范业务流进度">
             <div class="section-title governance-heading">
               <div>
@@ -1078,6 +1090,8 @@
             :rows="6"
             placeholder="描述目标、约束、期望结果和完成标准"
           />
+          <ZhixingGuide v-if="activeWorkspaceTab === 'create'" v-model="newMission.zhixingFocus"
+                        :mode="newMission.mission_type" :disabled="draft.pending.value || creating" />
           <el-button
             type="primary"
             :icon="Position"
@@ -1248,12 +1262,20 @@ const summary = reactive<CommandCenterSummary>({
   by_status: {}
 })
 import { useMissionDraft } from '@/composables/useMissionDraft'
+import ZhixingGuide from '@/components/ZhixingGuide.vue'
+import { missionGuidance, zhixingContext, type ZhixingFocus } from '@/utils/zhixing'
+const guidance = computed(() => missionGuidance(selectedMission.value?.context?.user_context?.zhixing))
+const guidanceUnavailable = computed(() => {
+  const value = selectedMission.value?.context?.user_context?.zhixing
+  return !!value && typeof value === 'object' && 'status' in value && value.status === 'unavailable'
+})
 const submissionNotice = ref('')
 const newMission = reactive({
   title: '',
   project_id: '',
   mission_type: 'software' as 'software' | 'document',
-  objective: ''
+  objective: '',
+  zhixingFocus: '' as ZhixingFocus
 })
 const draftOwner = computed(() => auth.user?.id != null ? `${auth.authMode}:${auth.user.id}` : '')
 const draft = useMissionDraft(newMission, draftOwner)
@@ -1912,7 +1934,8 @@ async function createMission() {
       title: newMission.title.trim() || undefined,
       project_id: newMission.project_id,
       mission_type: newMission.mission_type,
-      objective: newMission.objective.trim()
+      objective: newMission.objective.trim(),
+      ...zhixingContext(newMission.zhixingFocus)
     }
     const response = await createCommandCenterMission({ ...payload, idempotency_key: draft.submissionKey(payload) })
     if (submittedOwner !== draftOwner.value) return
@@ -2234,6 +2257,8 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.receipt-link { display:inline-block; color:var(--view-color,#3153ee); margin:6px 0 12px; font-size:13px; text-decoration:none; }
+.receipt-link:hover { text-decoration:underline; }
 .lifecycle-panel { padding: 18px 22px; margin-bottom: 16px; border: 1px solid var(--el-border-color); border-radius: 12px; background: var(--el-bg-color); overflow-wrap: anywhere; }
 .lifecycle-panel p { margin: 8px 0; }
 .current-task-title { font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -3163,6 +3188,11 @@ onBeforeUnmount(() => {
   line-height: 1.7;
   white-space: pre-wrap;
 }
+
+.guidance-record { padding: 12px 0; border-bottom: 1px solid var(--line-color); font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
+.guidance-record summary { color: var(--view-color); cursor: pointer; }
+.guidance-record p { margin: 8px 0; white-space: pre-wrap; }
+.guidance-record small { color: var(--text-secondary); }
 
 .governance-overview {
   padding: 18px 0 16px;

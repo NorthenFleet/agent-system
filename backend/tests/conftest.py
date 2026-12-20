@@ -34,6 +34,24 @@ for _key in ("SECOND_BRAIN_ENABLED", "SECOND_BRAIN_WRITE_ENABLED", "SECOND_BRAIN
 from models.v2_models import Base
 
 
+@pytest.fixture
+def synthetic_mission_source(monkeypatch):
+    """Explicit task-owner double for legacy projection/lifecycle unit tests.
+
+    These tests intentionally use synthetic mission IDs and test a different
+    owner. Real canonical provenance, failure and races are covered without
+    this fixture by test_memory_candidate_handoff.py.
+    """
+    from services.memory_candidate_source_service import MemoryCandidateSourceService, SourceValidation
+
+    def validate(_self, candidate):
+        snapshot={'schema_version':'mission-memory-source.v1','fingerprint':'0'*64,'mission_id':candidate.get('mission_id'),
+                  'plan_version':candidate.get('plan_version'),'fixture':'explicit_legacy_task_owner_double'}
+        return SourceValidation(True,'synthetic_task_owner',snapshot,[])
+
+    monkeypatch.setattr(MemoryCandidateSourceService,'validate',validate)
+
+
 @pytest.fixture(scope="session")
 def test_engine():
     return create_engine(TEST_DATABASE_URL, connect_args={"check_same_thread": False})

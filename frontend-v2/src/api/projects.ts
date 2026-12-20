@@ -19,6 +19,8 @@ export interface ProjectTask {
   status: string
   priority?: string
   progress: number
+  context?: Record<string, unknown>
+  acceptance_criteria?: string[]
   development_points: DevelopmentPoint[]
 }
 

@@ -196,7 +196,8 @@ def test_profile_facts_and_versioned_context_pack(tmp_path):
     assert {"profile", "profile_fact", "project", "knowledge", "agent_memory"} <= item_types
     assert pack["retrieval_health"]["agent_memory"]["mode"] == "sqlite-lexical-fallback"
     assert pack["retrieval_strategy"]["version"] == "hybrid-retrieval.v2"
-    assert pack["retrieval_strategy"]["channels"]["vector"]["status"] == "not_configured"
+    # Shared test isolation explicitly disables the external vector channel.
+    assert pack["retrieval_strategy"]["channels"]["vector"]["status"] == "disabled"
     assert all(
         item["metadata"]["retrieval"]["contract_version"] == "memory-candidate.v1"
         for item in pack["items"]
@@ -303,6 +304,7 @@ def test_raw_openclaw_memory_is_profile_scoped_and_like_wildcards_are_literal(
     )
 
 
+@pytest.mark.usefixtures('synthetic_mission_source')
 def test_approved_graph_memory_is_persisted_and_rendered_as_context(tmp_path):
     class GraphMemoryClient:
         def retrieve_context(self, **kwargs):
@@ -313,7 +315,7 @@ def test_approved_graph_memory_is_persisted_and_rendered_as_context(tmp_path):
                 "items": [
                     {
                         "node_id": "node-approval",
-                        "source_ref": "project-memory:approval-rule",
+                        "source_ref": self.source_ref,
                         "title": "审批执行约束",
                         "content": "任务计划只有在用户批准后才能执行。",
                         "authority": "approved_projection",
@@ -324,7 +326,7 @@ def test_approved_graph_memory_is_persisted_and_rendered_as_context(tmp_path):
                         "relation_relevance": 0.9,
                         "freshness_at": "2026-09-16T00:00:00Z",
                         "relations": [{"type": "APPLIES_TO", "label": "任务规划"}],
-                        "evidence_refs": ["mission:approval-rule"],
+                        "evidence_refs": ["feedback:graph-contract-fixture"],
                     }
                 ],
                 "health": {"status": "ready", "engine": "graph-memory", "results": 1},
@@ -337,6 +339,14 @@ def test_approved_graph_memory_is_persisted_and_rendered_as_context(tmp_path):
     service._graph_memory_client = GraphMemoryClient()
     service.upsert_profile(user_id="1", display_name="孙总")
 
+    feedback=MemoryFeedbackService(service.db_path)
+    candidate=feedback.create_candidates(user_id='1',mission_id='synthetic-graph-pack',plan_version=1,project_id='project-openclaw',
+        candidates=[{'target_scope':'project','memory_key':'approval-rule','title':'审批执行约束',
+            'content':'任务计划只有在用户批准后才能执行。','evidence_refs':['synthetic:graph-contract']}])[0]
+    approved=feedback.review_candidate(candidate['id'],decision='approve',reviewed_by='test-admin')
+    service._graph_memory_client.source_ref=approved['published_ref']
+    service._search_curated_memory=lambda **_kwargs:([],{'status':'ready','results':0})
+
     pack = service.retrieve(
         user_id="1",
         query="审批任务规划",
@@ -347,7 +357,7 @@ def test_approved_graph_memory_is_persisted_and_rendered_as_context(tmp_path):
 
     graph_item = next(item for item in pack["items"] if item["item_type"] == "graph_memory")
     assert graph_item["source_id"] == "source-graph-memory"
-    assert graph_item["source_ref"] == "project-memory:approval-rule"
+    assert graph_item["source_ref"] == approved['published_ref']
     assert graph_item["metadata"]["relations"][0]["type"] == "APPLIES_TO"
     assert graph_item["score"] < 0.94
     assert pack["retrieval_health"]["graph_memory"]["status"] == "ready"
@@ -501,6 +511,7 @@ def test_long_chinese_instruction_falls_back_to_search_terms(tmp_path):
     assert pack["retrieval_health"]["knowledge"]["strategy"] == "query-with-term-fallback"
 
 
+@pytest.mark.usefixtures("synthetic_mission_source")
 def test_memory_candidates_require_review_and_feed_future_retrieval(tmp_path):
     service = _service(tmp_path)
     feedback = MemoryFeedbackService(service.db_path)
@@ -581,7 +592,7 @@ def test_memory_candidates_require_review_and_feed_future_retrieval(tmp_path):
     assert {item["status"] for item in published} == {"published"}
     assert all(item["published_ref"] for item in published)
     assert feedback.stats()["published"] == 3
-    assert service.get_profile("1")["facts"][0]["source_type"] == "mission_result"
+    assert service.get_profile("1")["facts"] == []
 
     new_pack = service.retrieve(
         user_id="1",
@@ -592,8 +603,8 @@ def test_memory_candidates_require_review_and_feed_future_retrieval(tmp_path):
         limit=30,
     )
     source_refs = {item["source_ref"] for item in new_pack["items"]}
-    assert any(ref.startswith("fact:") for ref in source_refs)
-    assert any(ref.startswith("project-memory:") for ref in source_refs)
+    assert not any(ref.startswith("fact:") for ref in source_refs)
+    assert sum(ref.startswith("project-memory:") for ref in source_refs)==2
     assert any(ref.startswith("agent-memory:") for ref in source_refs)
     assert not any(
         item["source_id"] == "source-approved-memory"
@@ -613,6 +624,7 @@ def test_memory_candidates_require_review_and_feed_future_retrieval(tmp_path):
     assert audit_counts["memory_candidate_published"] == 3
 
 
+@pytest.mark.usefixtures("synthetic_mission_source")
 def test_rejected_memory_candidate_is_not_published(tmp_path):
     service = _service(tmp_path)
     feedback = MemoryFeedbackService(service.db_path)
@@ -644,6 +656,7 @@ def test_rejected_memory_candidate_is_not_published(tmp_path):
     assert service.get_profile("1")["facts"] == []
 
 
+@pytest.mark.usefixtures("synthetic_mission_source")
 def test_unrelated_high_facts_do_not_crowd_scoped_approved_memory(tmp_path):
     service = _service(tmp_path, fusion_mode="weighted_rrf")
     service.upsert_profile(user_id="1", display_name="孙总")
@@ -788,6 +801,7 @@ def test_retrieval_decision_abstains_on_background_only_and_supports_overlap(tmp
     assert "记忆支持判定：不足" in service.render_prompt_context(empty)
 
 
+@pytest.mark.usefixtures("synthetic_mission_source")
 def test_approved_memory_creates_and_delivers_durable_graph_projection(tmp_path):
     service = _service(tmp_path)
     service.upsert_profile(user_id="1", display_name="孙总")
@@ -851,6 +865,7 @@ def test_approved_memory_creates_and_delivers_durable_graph_projection(tmp_path)
     assert len(client.payloads) == 1
 
 
+@pytest.mark.usefixtures("synthetic_mission_source")
 def test_graph_projection_failure_retries_without_rolling_back_published_memory(tmp_path):
     service = _service(tmp_path)
     service.upsert_profile(user_id="1", display_name="孙总")
@@ -892,6 +907,7 @@ def test_graph_projection_failure_retries_without_rolling_back_published_memory(
     assert service.get_profile("1")["facts"][0]["fact_key"] == "constraint.approval"
 
 
+@pytest.mark.usefixtures("synthetic_mission_source")
 def test_candidate_job_is_durable_and_same_key_supersedes_active_memory(tmp_path):
     service = _service(tmp_path)
     profile = service.upsert_profile(user_id="1", display_name="孙总")
@@ -981,6 +997,7 @@ def test_candidate_job_is_durable_and_same_key_supersedes_active_memory(tmp_path
     assert feedback.process_candidate_job(first_job["id"])["job"]["status"] == "completed"
 
 
+@pytest.mark.usefixtures("synthetic_mission_source")
 def test_candidate_job_lease_prevents_concurrent_processing_and_startup_reset(
     tmp_path,
 ):

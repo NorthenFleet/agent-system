@@ -1,3 +1,5 @@
+import pytest
+
 from services.context_retrieval_service import ContextRetrievalService
 from services.graph_memory_operations_service import GraphMemoryOperationsService
 from services.memory_feedback_service import MemoryFeedbackService
@@ -14,6 +16,7 @@ def _context(tmp_path):
     return service
 
 
+@pytest.mark.usefixtures("synthetic_mission_source")
 def test_operations_reports_outbox_dead_letter_and_project_rollout_override(tmp_path):
     context = _context(tmp_path)
     context.set_graph_memory_mode(

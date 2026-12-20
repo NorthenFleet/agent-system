@@ -1099,17 +1099,31 @@ class FakeContextService:
 class FakeMemoryService:
     def __init__(self):
         self.calls = []
+        self.jobs = {}
 
     def enqueue_candidate_job(self, **kwargs):
+        key=(kwargs['mission_id'],kwargs['plan_version'])
+        if key in self.jobs:return self.jobs[key]
         self.calls.append(kwargs)
-        return {
+        job = {
             "id": "memory-job-fake-1",
             "mission_id": kwargs["mission_id"],
             "status": "pending",
         }
+        self.jobs[key]=job
+        return job
+
+    def reconcile_handoffs(self, service, *, limit):
+        for handoff in service.list_memory_handoffs(limit=limit):
+            job=self.enqueue_candidate_job(**handoff)
+            service.record_memory_event(handoff['mission_id'],
+                event_type='memory_handoff_completed' if job['status']=='completed' else 'memory_handoff_queued',
+                actor='test',detail='Synthetic queue acknowledgement',
+                metadata={'plan_version':handoff['plan_version'],'handoff_key':handoff['handoff_key'],'job_id':job['id']})
 
     def process_candidate_job(self, job_id, *, owner):
         kwargs = self.calls[-1]
+        self.jobs[(kwargs['mission_id'],kwargs['plan_version'])]['status']='completed'
         return {
             "job": {
                 "id": job_id,
@@ -1127,7 +1141,7 @@ class FakeMemoryService:
         }
 
     def process_pending_jobs(self, *, owner, limit):
-        return []
+        return [self.process_candidate_job(job['id'],owner=owner) for job in self.jobs.values() if job['status']=='pending']
 
 
 class FakeSender:
@@ -1721,6 +1735,8 @@ def test_memory_candidate_normalization_enforces_scopes_and_evidence():
                     "content": "统一 SQLite 是事实源。",
                     "agent_id": "optimus",
                     "step_id": "step-1",
+                    "confidence": 1.4,
+                    "evidence_refs": ["/controlled/current-report"],
                 },
                 {
                     "target_scope": "unsupported",
@@ -1732,11 +1748,10 @@ def test_memory_candidate_normalization_enforces_scopes_and_evidence():
         mission,
     )
 
-    assert len(candidates) == 2
+    assert len(candidates) == 1
     assert candidates[0]["confidence"] == 1.0
     assert candidates[0]["agent_id"] == "optimus"
-    assert candidates[0]["step_id"] == ""
-    assert candidates[1]["step_id"] == "step-1"
+    assert candidates[0]["step_id"] == "step-1"
 
 
 def test_openclaw_json_result_is_reduced_to_visible_agent_text():

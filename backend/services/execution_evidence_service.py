@@ -9,6 +9,7 @@ import os
 import re
 from typing import Any
 from services.execution_contract_ids import contract_items
+from services.evidence_scope_policy import scoped_receipt_blockers
 
 
 EVIDENCE_ALIASES = {
@@ -52,8 +53,8 @@ class ExecutionEvidenceService:
         enforcement: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         enriched = self.normalize_result(copy.deepcopy(result))
-        before = self.evaluate(step, enriched, success=success,
-                               enforcement={"mode": "strict", "enforced": True})
+        strict = {**(enforcement or {}), "mode": "strict", "enforced": True}
+        before = self.evaluate(step, enriched, success=success, enforcement=strict)
         # Only canonicalize a current, unambiguous evidence ID to its existing
         # source. Never infer missing evidence or change an acceptance decision.
         current_ids = {item['id'] for item in contract_items(step, 'evidence_required')}
@@ -72,8 +73,7 @@ class ExecutionEvidenceService:
                     changes.append({'acceptance_index': index, 'from': ref, 'to': target})
                 refs.append(target)
             entry['evidence_refs'] = refs
-        after = self.evaluate(step, enriched, success=success,
-                              enforcement={"mode": "strict", "enforced": True})
+        after = self.evaluate(step, enriched, success=success, enforcement=strict)
         enriched['receipt_preflight'] = {
             'schema_version': '1.0',
             'strategy': 'existing_evidence_only',
@@ -160,6 +160,12 @@ class ExecutionEvidenceService:
         tools_used = {str(item).lower() for item in (result.get("tools_used") or [])}
         business_outcome = str(result.get("outcome") or "failed")
         hard_blockers: list[str] = []
+        scoped = bool(policy.get('scope_enforced'))
+        valid_sources = set()
+        if success and scoped:
+            scoped_errors, valid_sources = scoped_receipt_blockers(
+                step, result, policy.get('expected_binding'), policy.get('binding_errors') or [])
+            hard_blockers.extend(scoped_errors)
 
         if result.get("protocol_error"):
             hard_blockers.append(str(result["protocol_error"]))
@@ -177,7 +183,7 @@ class ExecutionEvidenceService:
             hard_blockers.append(
                 "验收结果明确失败：" + ", ".join(explicitly_failed_acceptance)
             )
-        if success:
+        if success and not scoped:
             hard_blockers.extend(self._artifact_integrity_blockers(artifacts))
         blockers.extend(hard_blockers)
 
@@ -204,10 +210,12 @@ class ExecutionEvidenceService:
                 if not any(
                     entry.get('requirement_id') == item['id']
                     and entry.get('source_ref') and entry.get('summary')
+                    and (not scoped or (entry.get('source_ref') in valid_sources and
+                         entry.get('evidence_type') in EVIDENCE_ALIASES.get(item['text'].lower(), {item['text'].lower()})))
                     for entry in evidence
-                ) and not self._has_evidence(item['text'], [
+                ) and (scoped or not self._has_evidence(item['text'], [
                     entry for entry in evidence if not entry.get('requirement_id')
-                ])
+                ]))
             ]
             self._finding(
                 missing_evidence,
@@ -255,10 +263,14 @@ class ExecutionEvidenceService:
                 if not item.get('criterion_id')
             }
             required_ids = {item['id'] for item in contract_items(step, 'evidence_required')}
-            resolvable_refs = set(evidence_refs) | {
+            resolvable_refs = (set(evidence_refs) if not scoped else {
+                entry['source_ref'] for entry in evidence
+                if entry.get('requirement_id') in required_ids and entry.get('source_ref') in valid_sources
+            }) | {
                 entry['requirement_id'] for entry in evidence
                 if entry.get('requirement_id') in required_ids
                 and entry.get('source_ref') and entry.get('summary')
+                and (not scoped or entry.get('source_ref') in valid_sources)
             }
             failed_acceptance = [
                 item['text']
@@ -269,7 +281,7 @@ class ExecutionEvidenceService:
                     and entry.get('evidence_refs')
                     and all(ref in resolvable_refs for ref in entry['evidence_refs'])
                     for entry in acceptance_results
-                ) and acceptance_by_criterion.get(item['text'].lower()) not in {'pass', 'passed'}
+                ) and (scoped or acceptance_by_criterion.get(item['text'].lower()) not in {'pass', 'passed'})
             ]
             self._finding(
                 failed_acceptance,
@@ -310,6 +322,9 @@ class ExecutionEvidenceService:
             "score": score,
             "mode": mode,
             "enforced": enforced,
+            "scope_enforced": scoped,
+            "policy_version": policy.get('policy_version'),
+            "policy_sha256": policy.get('policy_sha256'),
             "accepted": bool(success and not blockers),
             "executor_success": bool(success),
             "business_outcome": business_outcome,

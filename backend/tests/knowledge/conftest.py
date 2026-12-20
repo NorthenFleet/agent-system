@@ -13,6 +13,7 @@ from alembic.migration import MigrationContext
 from alembic.operations import Operations
 
 from services.knowledge.service import KnowledgeService
+from testing_support import validate_postgresql_test_url
 
 
 def migration(name):
@@ -28,8 +29,7 @@ def svc(tmp_path):
     url = os.getenv("KNOWLEDGE_TEST_DATABASE_URL", "")
     if not url:
         pytest.skip("KNOWLEDGE_TEST_DATABASE_URL is required for the real PostgreSQL gate")
-    parsed = sa.engine.make_url(url)
-    assert "test" in (parsed.database or ""), "explicit test database required"
+    parsed = validate_postgresql_test_url(url, 'KNOWLEDGE_TEST_DATABASE_URL')
     admin = sa.create_engine(url)
     schema = "sb_test_" + uuid.uuid4().hex
     with admin.begin() as conn:

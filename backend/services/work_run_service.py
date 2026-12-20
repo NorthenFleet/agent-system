@@ -631,6 +631,42 @@ class WorkRunService:
             self._sync_task_status(conn, task_id, "claimed", _iso(now))
             return self._get_run(conn, run_id), True
 
+    def bind_execution_context_once(self, run_id: str, binding: dict, *, actor: str) -> dict:
+        """Pin the winning producer's execution context before an enrolled run starts."""
+        if not isinstance(binding, dict):
+            raise WorkRunError('execution context must be a binding object')
+        with self.connect(immediate=True) as conn:
+            row = conn.execute('SELECT * FROM work_runs WHERE id=?', (run_id,)).fetchone()
+            if not row:
+                raise WorkRunNotFound(run_id)
+            body = _loads(row['input_context'], {})
+            if (row['status'] != 'claimed' or row['lease_owner'] != actor or
+                not row['lease_expires_at'] or self._parse_iso(row['lease_expires_at']) <= _now() or
+                AT_MOST_ONCE_CONTEXT_KEY not in body):
+                raise WorkRunLeaseConflict('only the reserved producer may bind execution context')
+            step = body.get('step') or {}
+            if (binding.get('mission_id') != row['mission_id'] or binding.get('step_id') != step.get('id') or
+                int(binding.get('plan_version') or 0) != int(body.get('plan_version') or 0) or
+                binding.get('agent_id') != row['agent_id'] or binding.get('purpose') != 'execution' or
+                not binding.get('context_pack_id')):
+                raise WorkRunIdempotencyConflict('execution context does not belong to the reserved step')
+            prior = body.get('context_binding')
+            if prior:
+                if prior != binding:
+                    raise WorkRunIdempotencyConflict('execution context was already frozen')
+                return self._get_run(conn, run_id)
+            body['context_binding'] = binding
+            body['step'] = {**step, 'work_run_id': run_id}
+            cursor = conn.execute(
+                "UPDATE work_runs SET input_context=?, updated_at=? WHERE id=? AND status='claimed' AND input_context=?",
+                (_canonical_json(body), _iso(), run_id, row['input_context']))
+            if cursor.rowcount != 1:
+                raise WorkRunLeaseConflict('execution context binding lost a concurrent race')
+            self._insert_event(conn, run_id, 'execution_context_bound', 'claimed', 'claimed', actor,
+                               'Pinned the reserved execution context', {'binding_id': binding['id'],
+                               'context_pack_id': binding['context_pack_id']})
+            return self._get_run(conn, run_id)
+
     def transition(
         self,
         run_id: str,

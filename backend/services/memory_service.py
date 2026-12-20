@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import HTTPException
+from services.openclaw_runtime_inventory_service import runtime_inventory_service, RuntimeInventoryError
 
 # ── 配置 ──
 
@@ -43,7 +44,15 @@ SEARCH_SKIP_LARGE = 200_000
 
 def _get_memory_dir(agent_id: str) -> Path:
     """获取指定智能体的 memory 目录绝对路径。"""
-    return OPENCLAW_ROOT / agent_id / "workspace" / "memory"
+    try:
+        manifest = runtime_inventory_service.get_agent_manifest(agent_id)
+        workspace = Path(manifest["resolved_workspace"]).resolve()
+        memory = workspace / "memory"
+        if not memory.resolve().is_relative_to(workspace):
+            raise HTTPException(status_code=403, detail="Memory root is outside the Agent workspace")
+        return memory
+    except RuntimeInventoryError as exc:
+        raise HTTPException(status_code=404 if exc.not_found else 503, detail=exc.code) from exc
 
 
 def _safe_rel_path(path_str: str) -> str:
@@ -149,7 +158,7 @@ def _build_tree(dir_path: Path, root: Path) -> list[dict]:
         return nodes
 
     for item in items:
-        if item.name.startswith("."):
+        if item.name.startswith(".") or item.is_symlink() or not item.resolve().is_relative_to(root.resolve()):
             continue
         if item.is_dir():
             children = _build_tree(item, root)
@@ -188,7 +197,7 @@ def get_file_tree(agent_id: str, rel_path: str = "") -> dict:
 
     target = mem / rel_path if rel_path else mem
     target = target.resolve()
-    if not str(target).startswith(str(mem.resolve())):
+    if not target.is_relative_to(mem.resolve()):
         raise HTTPException(status_code=403, detail="Path traversal not allowed")
     if not target.is_dir():
         raise HTTPException(status_code=404, detail="Directory not found")
@@ -211,7 +220,7 @@ def read_file(agent_id: str, rel_path: str) -> dict:
         raise HTTPException(status_code=404, detail=f"Agent '{agent_id}' has no memory directory")
 
     target = (mem / rel_path).resolve()
-    if not str(target).startswith(str(mem.resolve())):
+    if not target.is_relative_to(mem.resolve()):
         raise HTTPException(status_code=403, detail="Path traversal not allowed")
     if not target.is_file():
         raise HTTPException(status_code=404, detail="File not found")
@@ -272,6 +281,8 @@ def search_memory(q: str, agent_id: str | None = None, limit: int = 50) -> dict:
                 if not fname.endswith(".md") or fname.startswith("."):
                     continue
                 fpath = Path(root) / fname
+                if fpath.is_symlink() or not fpath.resolve().is_relative_to(mem.resolve()):
+                    continue
                 rel = str(fpath.relative_to(mem))
 
                 try:

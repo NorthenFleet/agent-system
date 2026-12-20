@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterator, Optional
 
 from services.graph_memory_client import GraphMemoryClient, graph_memory_client
+from services.memory_candidate_source_service import MemoryCandidateSourceService
 from services.memory_retrieval_service import (
     HYBRID_FUSION_VERSION,
     RETRIEVAL_STRATEGY_VERSION,
@@ -48,6 +49,7 @@ from services.memory_vector_service import (
     ApprovedMemoryVectorService,
 )
 from unified_data_manager import UNIFIED_DB_PATH
+from services.openclaw_runtime_inventory_service import runtime_inventory_service, RuntimeInventoryError
 
 
 DEFAULT_MEMORY_ROOT = "~/.openclaw/memory"
@@ -131,10 +133,16 @@ class ContextRetrievalService:
         graph_memory_client_instance: Optional[GraphMemoryClient] = None,
         vector_retriever: Optional[VectorRetriever] = None,
         fusion_mode: Optional[str] = None,
+        runtime_inventory=None,
+        source_service: Optional[MemoryCandidateSourceService] = None,
     ):
         self.db_path = db_path
+        self.source_service = source_service or MemoryCandidateSourceService()
         self.memory_root = Path(os.path.expanduser(memory_root))
         self.workspace_root = Path(os.path.expanduser(workspace_root))
+        self.runtime_inventory = runtime_inventory
+        if self.runtime_inventory is None and workspace_root == DEFAULT_WORKSPACE_ROOT and memory_root == DEFAULT_MEMORY_ROOT and agent_state_root is None:
+            self.runtime_inventory = runtime_inventory_service
         default_memory_root = Path(os.path.expanduser(DEFAULT_MEMORY_ROOT))
         self.agent_state_root = (
             Path(os.path.expanduser(agent_state_root))
@@ -147,7 +155,7 @@ class ContextRetrievalService:
         self._knowledge_content = knowledge_content
         self._project_provider = project_provider
         self._graph_memory_client = graph_memory_client_instance or graph_memory_client
-        self._vector_retriever = vector_retriever or ApprovedMemoryVectorService(db_path)
+        self._vector_retriever = vector_retriever or ApprovedMemoryVectorService(db_path,source_service=self.source_service)
         configured_fusion_mode = str(
             fusion_mode or os.getenv("MEMORY_HYBRID_FUSION_MODE") or "weighted_rrf"
         ).strip().lower()
@@ -863,6 +871,7 @@ class ContextRetrievalService:
         limit: int = 12,
         persist: bool = True,
         graph_mode: str = "",
+        agent_policy: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         clean_query = str(query or "").strip()
         if not clean_query:
@@ -977,6 +986,10 @@ class ContextRetrievalService:
                 "conflicts": len(graph_conflicts),
                 "conflict_actions": graph_conflicts[:10],
             }
+        with self.connect() as source_conn:
+            governed_items, source_health = self.source_service.filter_context_items(source_conn,governed_items,
+                user_id=str(user_id),project_id=str(project_id or ''),agent_id=str(agent_id or 'optimus'))
+        health['mission_sources']=source_health
         baseline_ranked, baseline_fusion = rank_hybrid_items(
             governed_items,
             config=HybridFusionConfig(mode="baseline"),
@@ -1005,6 +1018,12 @@ class ContextRetrievalService:
         }
         health["hybrid_fusion"] = fusion_health
         selected = ranked[: max(1, min(int(limit), 50))]
+        with self.connect() as source_conn:
+            selected, final_source_health = self.source_service.filter_context_items(source_conn,selected,
+                user_id=str(user_id),project_id=str(project_id or ''),agent_id=str(agent_id or 'optimus'))
+        if final_source_health['blocked']:
+            health['mission_sources']={'status':'degraded','blocked':source_health['blocked']+final_source_health['blocked'],
+                'reasons':sorted(set(source_health['reasons']+final_source_health['reasons']))}
         for index, item in enumerate(selected, start=1):
             item["rank_index"] = index
 
@@ -1047,6 +1066,8 @@ class ContextRetrievalService:
                 for item in selected
             ],
         }
+        if agent_policy is not None:
+            self._attach_agent_policy(result, agent_policy)
         # SB3 observes the already-selected baseline; never joins memory fusion.
         from services.knowledge.context import observe as observe_knowledge_shadow
         knowledge_shadow = observe_knowledge_shadow(result, persist=persist)
@@ -1059,13 +1080,67 @@ class ContextRetrievalService:
             result["latency_ms"] = latency_ms
         return result
 
+    @staticmethod
+    def _attach_agent_policy(pack: dict[str, Any], compiled: dict[str, Any]) -> None:
+        from services.agent_policy_service import AgentPolicyError
+        receipt = compiled.get("receipt") or {}
+        text = compiled.get("managed_text")
+        if (not isinstance(text, str) or receipt.get("schema_version") != "policy-receipt.v1"
+            or receipt.get("agent_id") != pack.get("agent_id")
+            or receipt.get("managed_sha256") != hashlib.sha256(text.encode()).hexdigest()
+            or any(ref.get("project_id") != pack.get("project_id") for ref in receipt.get("project_rules_refs", []))):
+            raise AgentPolicyError("policy_context_scope_or_content_mismatch")
+        scope = {key: str(pack.get(key) or "") for key in ("user_id", "agent_id", "project_id", "mission_id", "task_id")}
+        if any((ref.get("provenance") or {}).get("mission_id") != scope["mission_id"] for ref in receipt.get("project_rules_refs", [])):
+            raise AgentPolicyError("task_constraint_origin_scope_mismatch")
+        item = {"item_type": "agent_policy", "source_id": None, "source_ref": "agent-policy:" + receipt["policy_hash"],
+                "title": "已绑定的分层操作规则", "content": text, "score": 1.0, "confidence": 1.0,
+                "rank_index": 0, "metadata": {"policy_receipt": receipt, "policy_scope": scope}}
+        pack["items"] = [item, *pack["items"]]
+        pack["retrieval_health"]["agent_policy"] = {"status": "ready", "receipt": receipt}
+        pack["content_hash"] = _hash(pack["items"])
+        pack["status"] = "ready"
+
+    @staticmethod
+    def agent_policy_receipt(pack: dict[str, Any]) -> dict[str, Any] | None:
+        from services.agent_policy_service import AgentPolicyError
+        items = [item for item in pack.get("items", []) if item.get("item_type") == "agent_policy"]
+        if not items:
+            return None
+        if len(items) != 1:
+            raise AgentPolicyError("duplicate_policy_context_items")
+        item = items[0]; metadata = item.get("metadata") or {}; receipt = metadata.get("policy_receipt") or {}
+        expected = {key: str(pack.get(key) or "") for key in ("user_id", "agent_id", "project_id", "mission_id", "task_id")}
+        if (metadata.get("policy_scope") != expected or receipt.get("schema_version") != "policy-receipt.v1"
+            or receipt.get("agent_id") != pack.get("agent_id")
+            or hashlib.sha256(str(item.get("content") or "").encode()).hexdigest() != receipt.get("managed_sha256")):
+            raise AgentPolicyError("policy_context_scope_or_content_mismatch")
+        return receipt
+
     def get_pack(self, pack_id: str) -> Optional[dict[str, Any]]:
         with self.connect() as conn:
             row = conn.execute(
                 "SELECT * FROM context_packs WHERE id=?",
                 (pack_id,),
             ).fetchone()
-            return self._serialize_pack(conn, row) if row else None
+            if not row:return None
+            pack=self._serialize_pack(conn,row)
+            original_items=pack['items']
+            eligible,health=self.source_service.filter_context_items(conn,original_items,user_id=str(pack.get('user_id') or ''),
+                project_id=str(pack.get('project_id') or ''),agent_id=str(pack.get('agent_id') or 'optimus'))
+            pack['historical_snapshot']={'items':original_items,'citations':pack['citations'],
+                'retrieval_decision':pack['retrieval_decision'],'summary':pack.get('summary'),
+                'content_hash':pack.get('content_hash'),'immutable':True}
+            pack['current_eligibility']=health
+            pack['items']=eligible
+            if health['blocked']:
+                allowed={item['source_ref'] for item in eligible}
+                pack['citations']=[item for item in pack['citations'] if item['source_ref'] in allowed]
+                pack['retrieval_decision']=self._retrieval_decision(str(pack.get('query') or ''),eligible)
+                pack['retrieval_health']={**pack['retrieval_health'],'mission_sources':health,'retrieval_decision':pack['retrieval_decision']}
+                pack['summary']=self._context_summary(eligible,pack['retrieval_health'])
+                pack['status']='ready' if eligible else 'empty'
+            return pack
 
     def record_memory_effect(
         self,
@@ -1109,6 +1184,27 @@ class ContextRetrievalService:
         if not pack:
             return ""
         items = list(pack.get("items") or [])
+        with self.connect() as source_conn:
+            items, source_health=self.source_service.filter_context_items(source_conn,items,user_id=str(pack.get('user_id') or ''),
+                project_id=str(pack.get('project_id') or ''),agent_id=str(pack.get('agent_id') or 'optimus'))
+        prior=pack.get('current_eligibility') or {}
+        if prior.get('blocked'):
+            source_health={'status':'degraded','blocked':int(prior['blocked'])+source_health['blocked'],
+                'reasons':sorted(set(prior.get('reasons',[])+source_health['reasons']))}
+        source_notice=''
+        if source_health['blocked']:
+            pack={**pack,'items':items,'retrieval_decision':self._retrieval_decision(str(pack.get('query') or ''),items),
+                  'retrieval_health':{**(pack.get('retrieval_health') or {}),'mission_sources':source_health}}
+            source_notice='任务来源不可验证或已失效，相关审核记忆已省略；请保留记忆不足的判断。\n\n'
+        from services.agent_policy_service import AgentPolicyError
+        policy_receipt = self.agent_policy_receipt(pack)
+        budget = max(1000, min(int(max_chars), 30000))
+        policy_text = source_notice
+        if policy_receipt is not None:
+            policy_text = "已绑定操作规则（仍受运行权限与批准范围约束）：\n" + next(item["content"] for item in items if item.get("item_type") == "agent_policy") + "\n\n" + source_notice
+            if len(policy_text) > budget:
+                raise AgentPolicyError("policy_context_character_budget_exceeded")
+            items = [item for item in items if item.get("item_type") != "agent_policy"]
         # Until the separate quality/rollout gate is implemented, even a forged
         # or accidentally copied shadow item must never reach an executor.
         if any(str(item.get("source_ref") or "").startswith("kb-page:")
@@ -1124,7 +1220,17 @@ class ContextRetrievalService:
                 if isinstance(health, dict)
                 else {}
             )
+        abstain_notice = (
+            "记忆支持判定：不足。未找到与当前问题相关的已确认记忆；"
+            "必须明确说明记忆依据不足，不得声称已记得该问题的答案。"
+        )
+        if policy_text and decision.get("status") == "abstain":
+            policy_text += abstain_notice + "\n"
+            if len(policy_text) > budget:
+                raise AgentPolicyError("policy_and_abstention_character_budget_exceeded")
         if not items:
+            if policy_text:
+                return policy_text.rstrip()
             if decision.get("status") == "abstain":
                 return (
                     "记忆支持判定：不足。未找到与当前问题相关的已确认记忆；"
@@ -1177,7 +1283,14 @@ class ContextRetrievalService:
                 f"{int(decision.get('supporting_count') or 0)} 条相关记忆）。\n"
             )
         budget = max(1000, min(int(max_chars), 30000))
-        output = header
+        output = policy_text + header
+        if len(output) > budget and policy_text:
+            notice = "上下文预算不足，未注入记忆证据；必须说明记忆依据不足，不得声称已记得该问题的答案。"
+            required = policy_text if decision.get("status") == "abstain" else policy_text + notice
+            if len(required) > budget:
+                raise AgentPolicyError("policy_and_memory_status_character_budget_exceeded")
+            return required.rstrip()
+        delivered_background = 0
         for fallback_rank, item in enumerate(selected, start=1):
             rank = int(item.get("rank_index") or fallback_rank)
             title = str(item.get("title") or item.get("source_ref") or "背景资料")
@@ -1192,6 +1305,12 @@ class ContextRetrievalService:
             if len(output) + len(block) > budget:
                 break
             output += block
+            delivered_background += 1
+        if policy_text and items and not delivered_background and decision.get("status") != "abstain":
+            required = policy_text + "上下文预算不足，未注入记忆证据；必须说明记忆依据不足，不得声称已记得该问题的答案。"
+            if len(required) > budget:
+                raise AgentPolicyError("policy_and_memory_status_character_budget_exceeded")
+            return required.rstrip()
         return output[:budget].rstrip()
 
     def list_packs(self, user_id: str, *, limit: int = 50) -> list[dict[str, Any]]:
@@ -1273,6 +1392,9 @@ class ContextRetrievalService:
         if not knowledge.get("local", {}).get("available"):
             status = "degraded"
             degraded.append("local knowledge index unavailable")
+        elif (knowledge.get("local", {}).get("freshness") or {}).get("reason") == "index_age_exceeded":
+            status = "degraded"
+            degraded.append("local knowledge index stale")
         if not memory.get("db_available"):
             status = "degraded"
             degraded.append(f"OpenClaw memory index unavailable for {agent_id}")
@@ -1820,7 +1942,10 @@ class ContextRetrievalService:
                 "results": 0,
                 "reason": "raw OpenClaw memory is isolated to its owning profile",
             }
-        db_path, backend = self._agent_index_path(clean_agent)
+        try:
+            db_path, backend = self._agent_index_path(clean_agent)
+        except RuntimeInventoryError as exc:
+            return [], {"status": "degraded", "agent_id": clean_agent, "results": 0, "reason": exc.code}
         if not db_path.exists():
             return [], {
                 "status": "missing",
@@ -2289,6 +2414,7 @@ class ContextRetrievalService:
                     "build_time": stats.get("build_time"),
                     "vault_path": stats.get("vault_path"),
                     "index_path": stats.get("index_path"),
+                    "freshness": stats.get("freshness") or {},
                 }
             }
         except Exception as exc:
@@ -2296,8 +2422,12 @@ class ContextRetrievalService:
 
     def _agent_memory_health(self, agent_id: str) -> dict[str, Any]:
         clean_agent = re.sub(r"[^a-zA-Z0-9_.-]", "", agent_id or "optimus") or "optimus"
-        db_path, backend = self._agent_index_path(clean_agent)
-        workspace = self.workspace_root / clean_agent / "workspace"
+        try:
+            db_path, backend = self._agent_index_path(clean_agent)
+            workspace = self.agent_workspace(clean_agent)
+        except RuntimeInventoryError as exc:
+            return {"status": "degraded", "agent_id": clean_agent, "db_available": False,
+                    "files": 0, "chunks": 0, "source_files": 0, "reason": exc.code}
         memory_files = []
         main_memory = workspace / "MEMORY.md"
         if main_memory.exists():
@@ -2340,11 +2470,20 @@ class ContextRetrievalService:
         }
 
     def _agent_index_path(self, clean_agent: str) -> tuple[Path, str]:
+        if self.runtime_inventory is not None:
+            manifest = self.runtime_inventory.get_agent_manifest(clean_agent)
+            return Path(manifest["session_store"]), "openclaw-agent-state"
         if self.agent_state_root is not None:
             current = self.agent_state_root / clean_agent / "agent" / "openclaw-agent.sqlite"
             if current.exists():
                 return current, "openclaw-agent-state"
         return self.memory_root / f"{clean_agent}.sqlite", "legacy-memory-sqlite"
+
+    def agent_workspace(self, agent_id: str) -> Path:
+        if self.runtime_inventory is not None:
+            return Path(self.runtime_inventory.get_agent_manifest(agent_id)["resolved_workspace"])
+        # Explicit custom roots belong to controlled integrations/fixtures, not a native fallback.
+        return self.workspace_root / agent_id / "workspace"
 
     def _serialize_profile(
         self,
@@ -2369,7 +2508,11 @@ class ContextRetrievalService:
             """,
             (profile["id"],),
         ).fetchall()
-        profile["facts"] = [self._serialize_fact(fact) for fact in facts]
+        checked,health=self.source_service.filter_context_items(conn,
+            [{'source_ref':'fact:'+fact['id'],'content':fact['fact_value']} for fact in facts],user_id=str(profile['user_id']))
+        allowed={item['source_ref'] for item in checked}
+        profile["facts"] = [self._serialize_fact(fact) for fact in facts if 'fact:'+fact['id'] in allowed]
+        profile['current_eligibility']=health
         return profile
 
     @staticmethod

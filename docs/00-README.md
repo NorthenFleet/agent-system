@@ -14,6 +14,8 @@
 以下为当前设计导航；本页后半部分的地址和设备信息保留为 2026-03-18 历史记录，不代表当前部署状态。
 
 - [系统产品设计](../DESIGN.md)
+- [OR-01 首批 O0/O1 实施记录](SYSTEM-OPTIMIZATION-PHASE-O0-O1.md)（工具与相关验证完成；业务决策和性能门禁待收敛）
+- [OR-01 可靠运行与使用收益优化方案](SYSTEM-RELIABILITY-AND-VALUE-OPTIMIZATION-PLAN.md)（2026-11-08，详细方案；先状态与积压、再真实交付与收益）及[实施清单](superpowers/plans/2026-11-08-system-reliability-and-value.md)
 - [决策路由与旁路顾问分方案 DR-01](DECISION-ROUTING-ARCHITECTURE.md)及 [DR1 影子路由](DECISION-ROUTING-PHASE-1.md)、[DR2 确定性执行与受控修复](DECISION-ROUTING-PHASE-2.md)、[DR3 顾问与隔离代码候选](DECISION-ROUTING-PHASE-3.md)、[DR4 工具调用控制与回执](DECISION-ROUTING-PHASE-4.md)
 - [系统闭环补强总体方案](SYSTEM-CLOSURE-MASTER-PLAN.md)
 - [记忆与 Agent Team 协同总纲](SYSTEM-COORDINATED-OPTIMIZATION-PLAN.md)
@@ -51,3 +53,27 @@
 - 消息队列方案
 - WebSocket 实时推送
 - 心跳检查机制
+
+
+### OpenClaw工作台改造与P1-A验收
+
+- [现场检查与详细设计](superpowers/specs/2026-11-08-mac-mini-openclaw-workbench-design.md)
+- [分批任务与验收标准](superpowers/plans/2026-11-08-mac-mini-openclaw-workbench-plan.md)
+- [T01/T02实施结果、配置差异和回滚](OPENCLAW-P1A-NATIVE-MEMORY-20261108.md)
+- [结构化任务进度：T01/T02 completed，其余proposed](openclaw-workbench-progress-20261108.json)
+
+
+### P1-B T03 已验收
+
+[规则分层、四Agent试点、版本回执与回滚](OPENCLAW-P1B-T03-POLICY-RECEIPT-20261109.md)：83项相关测试通过；T01/T02/T03 completed，T04—T11待实施。
+
+
+### P1-B T04 已验收（2026-11-11）
+
+[证据强制、10类验收与回退](OPENCLAW-P1B-T04-EVIDENCE-GATE-20261111.md)：212项聚焦通过，10类部署后验收通过；T01—T04 completed，T05—T11 proposed。此前各批次状态为对应验收时点。
+
+### P1-B T05 已验收（2026-11-16）
+
+[提炼来源、管理员审核、跨库恢复与回退](OPENCLAW-P1B-T05-MEMORY-SOURCE-RECOVERY-20261116.md)：246项聚焦和72项专项通过，9类部署后跨库演练及真实签名图谱桥通过；全量1433通过，保留基线相同9失败。T01—T05 completed，T06—T11 proposed。[当前结构化进度](openclaw-workbench-progress-20261108.json)。
+
+- [OpenClaw P2 T06 能力与调度健康矩阵：16Agent、来源与回滚](OPENCLAW-P2-T06-CAPABILITY-MATRIX-20261116.md)

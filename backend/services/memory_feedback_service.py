@@ -11,6 +11,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Iterator, Optional
 
 from services.graph_memory_client import GraphMemoryClient, graph_memory_client
+from services.memory_candidate_source_service import MemoryCandidateSourceService, SourceRejectedError, archived_projection
 from services.memory_lifecycle_service import (
     MemoryLifecycleService,
     ensure_memory_lifecycle_schema,
@@ -38,7 +39,9 @@ GRAPH_SYNC_MAX_ATTEMPTS = 8
 
 
 class MemoryFeedbackError(RuntimeError):
-    pass
+    def __init__(self,message,*,source_proof=None):
+        super().__init__(message)
+        self.source_proof=source_proof
 
 
 def _now() -> str:
@@ -68,9 +71,11 @@ class MemoryFeedbackService:
         db_path: str = UNIFIED_DB_PATH,
         *,
         vector_index_service: Optional[ApprovedMemoryVectorService] = None,
+        source_service: Optional[MemoryCandidateSourceService] = None,
     ):
         self.db_path = db_path
-        self.vector_index_service = vector_index_service or ApprovedMemoryVectorService(db_path)
+        self.source_service = source_service or MemoryCandidateSourceService()
+        self.vector_index_service = vector_index_service or ApprovedMemoryVectorService(db_path,source_service=self.source_service)
         self.ensure_schema()
         self.lifecycle_service = MemoryLifecycleService(db_path)
 
@@ -470,6 +475,11 @@ class MemoryFeedbackService:
             raise MemoryFeedbackError("user_id and mission_id are required")
         if not isinstance(candidates, list) or not candidates:
             raise MemoryFeedbackError("candidate job requires at least one candidate")
+        prepared = self._prepare_candidates(user_id=clean_user_id, mission_id=clean_mission_id,
+            plan_version=plan_version, project_id=project_id, candidates=candidates, source_snapshot=source_snapshot)
+        candidates = [{**item, 'source_snapshot': proof.source_snapshot} for item, proof in prepared]
+        if not candidates:
+            raise MemoryFeedbackError('candidate job has no usable candidate')
         now = _now()
         with self.connect(immediate=True) as conn:
             conn.execute(
@@ -500,7 +510,73 @@ class MemoryFeedbackService:
                 """,
                 (clean_mission_id, int(plan_version or 0)),
             ).fetchone()
+            if str(row['user_id']) != clean_user_id or str(row['project_id'] or '') != str(project_id or '') or _hash(_loads(row['candidates_json'], [])) != _hash(candidates):
+                raise MemoryFeedbackError('memory handoff idempotency key has a different owner or payload')
             return self._serialize_job(row)
+
+    def reconcile_handoffs(self,command_center,*,limit=20,dry_run=False,mission_id=''):
+        """Replay durable intents fairly; delivery/business/model are never run."""
+        stats={'examined':0,'queued':0,'completed':0,'skipped':0,'failed':0,'attention':0,'manual_review':0,'dry_run':bool(dry_run),'items':[]}
+        for handoff in command_center.list_memory_handoffs(limit=limit,mission_id=mission_id):
+            stats['examined']+=1
+            state=handoff['status']
+            if state=='unrecorded':
+                stats['manual_review']+=1
+                stats['items'].append({'mission_id':handoff['mission_id'],'status':'unrecorded','reason':'manual_review_only'})
+                continue
+            if state in {'skipped','completed','attention'}:
+                stats['attention' if state=='attention' else 'skipped']+=1
+                continue
+            if dry_run:
+                stats['items'].append({'mission_id':handoff['mission_id'],'plan_version':handoff['plan_version'],'status':state})
+                continue
+            metadata={'plan_version':handoff['plan_version'],'handoff_key':handoff['handoff_key']}
+            try:
+                command_center.record_memory_event(handoff['mission_id'],event_type='memory_handoff_attempted',actor='memory-feedback',
+                    detail='检查持久提炼决定与现有队列',metadata={**metadata,'attempt_id':uuid.uuid4().hex})
+                with self.connect() as conn:
+                    row=conn.execute('SELECT * FROM memory_candidate_jobs WHERE mission_id=? AND plan_version=?',
+                        (handoff['mission_id'],handoff['plan_version'])).fetchone()
+                    job=self._serialize_job(row) if row else None
+                if job:
+                    old=[self._normalize_candidate(value) for value in _loads(row['candidates_json'],[])]
+                    new=[self._normalize_candidate(value) for value in handoff['candidates']]
+                    if str(job['user_id'])!=handoff['user_id'] or str(job.get('project_id') or '')!=handoff['project_id'] or _hash(old)!=_hash(new):
+                        raise MemoryFeedbackError('persisted handoff conflicts with existing candidate job')
+                else:
+                    job=self.enqueue_candidate_job(user_id=handoff['user_id'],mission_id=handoff['mission_id'],plan_version=handoff['plan_version'],
+                        project_id=handoff['project_id'],candidates=handoff['candidates'],proposed_by=handoff.get('proposed_by') or 'optimus')
+                done=job['status']=='completed';dead=job['status']=='dead'
+                event='memory_handoff_completed' if done else 'memory_handoff_attention' if dead else 'memory_handoff_queued'
+                command_center.record_memory_event(handoff['mission_id'],event_type=event,actor='memory-feedback',
+                    detail='候选作业已生成' if done else '候选作业需要人工处理' if dead else '提炼决定已交给既有队列',
+                    metadata={**metadata,'job_id':job['id'],'job_status':job['status'],'attempts':job.get('attempts',0),'reason':'candidate_job_dead' if dead else ''})
+                stats['completed' if done else 'attention' if dead else 'queued']+=1
+            except Exception as exc:
+                stats['failed']+=1
+                proof=getattr(exc,'source_proof',None)
+                permanent=bool(proof and not proof.unavailable)
+                if permanent:stats['attention']+=1
+                try:
+                    command_center.record_memory_event(handoff['mission_id'],
+                        event_type='memory_handoff_attention' if permanent else 'memory_candidate_generation_failed',actor='memory-feedback',
+                        detail='来源已失效，需人工核对并重新提案' if permanent else '提炼入队等待恢复，不影响已完成交付',
+                        metadata={**metadata,'job_id':handoff['handoff_key'],'error_type':type(exc).__name__,
+                            'reason':proof.reason if proof else 'queue_temporarily_unavailable'})
+                except Exception:pass
+        return stats
+
+    def _prepare_candidates(self, *, user_id,mission_id,plan_version,project_id,candidates,source_snapshot=None):
+        prepared=[]
+        for raw in candidates[:8]:
+            normalized=self._normalize_candidate(raw)
+            if not normalized:continue
+            value={**normalized,'user_id':str(user_id),'mission_id':str(mission_id),'plan_version':plan_version,
+                   'project_id':str(project_id or ''),'source_snapshot':raw.get('source_snapshot') or source_snapshot or {}}
+            proof=self.source_service.validate(value)
+            if not proof.valid:raise MemoryFeedbackError('mission memory source rejected: '+proof.reason,source_proof=proof)
+            prepared.append((normalized,proof))
+        return prepared
 
     def process_candidate_job(
         self,
@@ -574,7 +650,9 @@ class MemoryFeedbackService:
                     (str(job_id),),
                 ).fetchone()
                 attempts = int(current["attempts"] or 0) if current else 1
-                next_status = "dead" if attempts >= 6 else "retry"
+                proof=getattr(exc,'source_proof',None)
+                next_status = ('retry' if proof and proof.unavailable else
+                    'dead' if (proof and not proof.valid) or attempts>=6 else 'retry')
                 retry_at = (
                     datetime.now(timezone.utc)
                     + timedelta(seconds=min(300, 2 ** min(attempts, 8)))
@@ -706,14 +784,24 @@ class MemoryFeedbackService:
 
         try:
             client = sync_client or graph_memory_client
-            result = client.upsert_projection(_loads(claimed["payload"], {}))
+            payload=_loads(claimed['payload'],{})
+            if payload.get('status')=='active':
+                self._check_projection_source(payload)
+            result = client.upsert_projection(payload)
+            if payload.get('status')=='active':
+                try:
+                    self._check_projection_source(payload)
+                except SourceRejectedError:
+                    client.upsert_projection(archived_projection(payload))
+                    raise
         except Exception as exc:
             with self.connect(immediate=True) as conn:
                 current = conn.execute(
                     "SELECT attempts FROM memory_graph_outbox WHERE id=?", (str(job_id),)
                 ).fetchone()
                 attempts = int(current["attempts"] or 0) if current else 1
-                next_status = "dead_letter" if attempts >= GRAPH_SYNC_MAX_ATTEMPTS else "retry"
+                terminal=(exc.permanent if isinstance(exc,SourceRejectedError) else attempts >= GRAPH_SYNC_MAX_ATTEMPTS)
+                next_status = "dead_letter" if terminal else "retry"
                 retry_at = (
                     datetime.now(timezone.utc)
                     + timedelta(seconds=min(900, 2 ** min(attempts, 9)))
@@ -758,6 +846,29 @@ class MemoryFeedbackService:
             "delivered": True,
             "result": result,
         }
+
+    def _check_projection_source(self,payload):
+        with self.connect(immediate=True) as conn:
+            proof=self.source_service.admit_reference(conn,str(payload.get('source_ref') or ''),
+                user_id=str(payload.get('user_id') or ''),project_id=str(payload.get('project_id') or ''),
+                agent_id=str(payload.get('agent_id') or ''),content=payload.get('content'),require_reviewed=True)
+        if not proof.valid:raise SourceRejectedError(proof)
+
+    def enqueue_graph_recovery(self,payload,*,candidate_id):
+        """Reuse the graph outbox to reactivate a temporarily withheld backfill."""
+        identity='source-restore-'+_hash([payload.get('event_id'),payload.get('source_ref')])[:32]
+        value={**payload,'event_id':identity,'event_type':'memory.published','status':'active'}
+        now=_now()
+        with self.connect(immediate=True) as conn:
+            conn.execute("""INSERT OR IGNORE INTO memory_graph_outbox
+                (id,event_type,aggregate_type,aggregate_id,candidate_id,user_id,project_id,agent_id,payload,idempotency_key,
+                 next_attempt_at,created_at,updated_at)
+                VALUES (?,'memory.published',?,?,?,?,?,?,?,?,?,?,?)""",
+                (identity,value['aggregate_type'],value['aggregate_id'],candidate_id,value['user_id'],
+                 value.get('project_id') or '',value.get('agent_id') or '',_json(value),identity,now,now,now))
+            conn.execute("""UPDATE memory_graph_outbox SET status='retry',next_attempt_at=?,updated_at=?
+                WHERE id=? AND status!='processing'""",(now,now,identity))
+        return identity
 
     def process_pending_graph_sync_jobs(
         self,
@@ -826,16 +937,15 @@ class MemoryFeedbackService:
         if not isinstance(candidates, list):
             raise MemoryFeedbackError("candidates must be a list")
 
+        prepared=self._prepare_candidates(user_id=clean_user_id,mission_id=clean_mission_id,plan_version=plan_version,
+            project_id=project_id,candidates=candidates,source_snapshot=source_snapshot)
         created: list[dict[str, Any]] = []
         with self.connect(immediate=True) as conn:
             profile = conn.execute(
                 "SELECT * FROM user_context_profiles WHERE user_id=?",
                 (clean_user_id,),
             ).fetchone()
-            for raw in candidates[:8]:
-                normalized = self._normalize_candidate(raw)
-                if not normalized:
-                    continue
+            for normalized, source_proof in prepared:
                 fingerprint = _hash(
                     {
                         "mission_id": clean_mission_id,
@@ -885,7 +995,7 @@ class MemoryFeedbackService:
                         normalized["confidence"],
                         _json(normalized["evidence_refs"]),
                         source_ref,
-                        _json(source_snapshot or {}),
+                        _json(source_proof.source_snapshot),
                         fingerprint,
                         str(proposed_by or "optimus").strip()[:160] or "optimus",
                         now,
@@ -978,6 +1088,29 @@ class MemoryFeedbackService:
             }
 
     def review_candidate(
+        self, candidate_id: str, *, decision: str, reviewed_by: str, **changes,
+    ) -> dict[str, Any]:
+        if str(decision).strip().lower()=='approve':
+            self._check_review_source(candidate_id)
+        try:
+            result=self._review_candidate(candidate_id,decision=decision,reviewed_by=reviewed_by,**changes)
+        except SourceRejectedError as exc:
+            raise MemoryFeedbackError(str(exc)) from exc
+        if result.get('status')=='published':
+            self._check_review_source(candidate_id)
+        return result
+
+    def _check_review_source(self,candidate_id):
+        candidate=self.get_candidate(candidate_id)
+        if not candidate:raise MemoryFeedbackError('memory candidate not found: '+str(candidate_id))
+        with self.connect(immediate=True) as conn:
+            if candidate.get('published_ref'):
+                proof=self.source_service.admit_reference(conn,candidate['published_ref'],user_id=candidate['user_id'],
+                    project_id=candidate.get('project_id') or '',agent_id=candidate.get('agent_id') or '',require_reviewed=True)
+            else:proof=self.source_service.validate(candidate)
+        if not proof.valid:raise MemoryFeedbackError('mission memory source rejected: '+proof.reason)
+
+    def _review_candidate(
         self,
         candidate_id: str,
         *,
@@ -1008,6 +1141,12 @@ class MemoryFeedbackService:
                     f"memory candidate {candidate_id} is already {row['status']}"
                 )
 
+            if clean_decision=='approve':
+                proof=self.source_service.validate(before)
+                if not proof.valid:raise SourceRejectedError(proof)
+                conn.execute('UPDATE memory_candidates SET source_snapshot=? WHERE id=?',
+                    (_json(proof.source_snapshot),candidate_id))
+                row=conn.execute('SELECT * FROM memory_candidates WHERE id=?',(candidate_id,)).fetchone()
             final_title = str(title or row["title"]).strip()[:300]
             final_content = str(content or row["content"]).strip()[:12000]
             final_key = str(memory_key or row["memory_key"]).strip()[:200]
@@ -1061,6 +1200,9 @@ class MemoryFeedbackService:
                     (str(candidate_id),),
                 ).fetchone()
             )
+            if published_ref:
+                proof=self.source_service.validate(after)
+                if not proof.valid:raise SourceRejectedError(proof)
             graph_outbox_id = None
             vector_job_id = None
             if published_ref:
@@ -1190,7 +1332,7 @@ class MemoryFeedbackService:
             "content_hash": projection_document.content_hash,
             "importance": str(candidate["importance"]),
             "confidence": candidate["confidence"],
-            "visibility": target_scope,
+            "visibility": 'agent' if projection_document.agent_id else 'project' if projection_document.project_id else 'profile',
             "status": "active",
             "evidence_refs": list(candidate.get("evidence_refs") or []),
             "mission_id": str(candidate.get("mission_id") or ""),
@@ -1249,6 +1391,8 @@ class MemoryFeedbackService:
             "importance": importance,
             "confidence": row["confidence"],
         }
+        if row['target_scope']=='profile' and row['project_id']:
+            return self._publish_project(conn,row,title,content,memory_key,importance,metadata,now)
         if row["target_scope"] == "profile":
             return self._publish_profile(
                 conn, row, content, memory_key, importance, metadata, now

@@ -1,0 +1,47 @@
+{
+  "schema_version": "t06-public-evidence.v1",
+  "implementation_commit": "49e80f66b2810bee30470019aeaeebab5c48c4ad",
+  "files": [
+    {
+      "file": "final-verification.json",
+      "sha256": "52472fce6b1ac571801aada9f8f765b474e53435fdd3920c7687f57fe935d9f1",
+      "bytes": 22142
+    },
+    {
+      "file": "capability-matrix.json",
+      "sha256": "be2629a8db1e71884d2e39095d65aa4ac6e57341716aa28030558fb86a90f578",
+      "bytes": 3880863
+    },
+    {
+      "file": "role-review-proposal.json",
+      "sha256": "5984c8e20529880d27632f146c78d892a9e2b7341d3f7119221a8d240fefb7aa",
+      "bytes": 150801
+    },
+    {
+      "file": "review-decisions.md",
+      "sha256": "7d2f0af48c336c33780ff55775b4310f0a721ee3bb0bb25cb812555295e9c1f4",
+      "bytes": 5595
+    },
+    {
+      "file": "baseline-comparison.json",
+      "sha256": "7c49ffe81e483aa61baabc0f6bf3bfe9733aafd53d2a271fab57c86e665e2162",
+      "bytes": 1672
+    },
+    {
+      "file": "deployed-focused.json",
+      "sha256": "ccc9e955b4cc449975f4eef469dfcf415597105a143bafcaa3eb82e74ce4a6ca",
+      "bytes": 3221
+    },
+    {
+      "file": "native-reference-preview.json",
+      "sha256": "a9b35607772ea94714a6d605166ad1e50b00a809eb4e9e62b63b69c23501bbb3",
+      "bytes": 2127
+    },
+    {
+      "file": "existing-memory-reports.json",
+      "sha256": "6376d47993fd7eeed0e669be88a6d6d4c8eea8791b4af1fe63dcb4b21e9a856f",
+      "bytes": 1792
+    }
+  ],
+  "private_database_exported": false
+}

@@ -30,6 +30,7 @@ from services.command_center.errors import (
 )
 from services import mission_code_workspace_service as code_workspace
 from services.plan_quality_service import plan_quality_service
+from services.evidence_scope_policy import load_evidence_policy, pin_evidence_scope, context_binding_snapshot
 
 
 class MissionLifecycleMixin:
@@ -197,6 +198,7 @@ class MissionLifecycleMixin:
         plan: dict[str, Any],
         *,
         created_by_agent_id: str = "optimus",
+        _planning_binding: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         steps = list(plan.get("steps") or []) if isinstance(plan, dict) else []
         if not steps:
@@ -207,7 +209,10 @@ class MissionLifecycleMixin:
                 raise InvalidMissionTransition(
                     f"cannot save plan while mission is {mission['status']}"
                 )
-            plan = plan_quality_service.enrich_plan(plan, mission=mission)
+            try:
+                plan = plan_quality_service.enrich_plan(plan, mission=mission)
+            except ValueError as exc:
+                raise CommandCenterError('invalid plan contract: ' + str(exc)) from exc
             quality = plan.get("plan_quality") if isinstance(plan.get("plan_quality"), dict) else {}
             blockers = quality.get("blockers") if isinstance(quality.get("blockers"), list) else []
             if blockers:
@@ -218,6 +223,29 @@ class MissionLifecycleMixin:
             version = int(mission["plan_version"] or 0) + 1
             plan_id = f"plan-{uuid.uuid4().hex[:12]}"
             summary = str(plan.get("summary") or f"{len(steps)} 个协作步骤")
+            step_ids = {index: f"step-{uuid.uuid4().hex[:12]}" for index in range(1, len(steps) + 1)}
+            try:
+                scope_policy = load_evidence_policy()
+            except (ValueError, OSError) as exc:
+                raise CommandCenterError('evidence scope configuration unavailable: ' + str(exc)) from exc
+            planning_snapshot = context_binding_snapshot(conn.execute(
+                "SELECT * FROM mission_context_bindings WHERE mission_id=? AND plan_version=? AND step_id='' AND purpose='planning'",
+                (mission_id, version)).fetchone())
+            project = None
+            if scope_policy and scope_policy['enabled'] and any(
+                p['project_id'] == str(mission['project_id'] or '') for p in scope_policy['projects']
+            ):
+                project = next((p for p in self._list_projects() if str(p.get('id')) == str(mission['project_id'])), None)
+            for index, raw_step in enumerate(steps, start=1):
+                raw_step.pop('evidence_scope', None)
+                if scope_policy:
+                    raw_step['evidence_scope'] = pin_evidence_scope(
+                        raw_step, mission, project, scope_policy, step_id=step_ids[index], plan_version=version)
+                    if raw_step['evidence_scope']['enforced']:
+                        if (_planning_binding is None or planning_snapshot is None or
+                            context_binding_snapshot(_planning_binding) != planning_snapshot):
+                            raise CommandCenterError('scoped planning snapshot changed or was not rendered; regenerate the plan before approval')
+                        raw_step['evidence_scope']['planning_context'] = planning_snapshot
             conn.execute(
                 """
                 INSERT INTO mission_plan_versions
@@ -237,9 +265,6 @@ class MissionLifecycleMixin:
                     _iso(),
                 ),
             )
-            step_ids: dict[int, str] = {}
-            for index, _step in enumerate(steps, start=1):
-                step_ids[index] = f"step-{uuid.uuid4().hex[:12]}"
             for index, raw_step in enumerate(steps, start=1):
                 order_index = int(raw_step.get("order_index") or index)
                 dependency_ids = []
@@ -913,6 +938,7 @@ class MissionLifecycleMixin:
         summary: str,
         success: bool,
         actor: str = "optimus",
+        memory_handoff: Optional[dict[str, Any]] = None,
     ) -> dict[str, Any]:
         with self.connect(immediate=True) as conn:
             mission = self._require_mission(conn, mission_id)
@@ -963,6 +989,24 @@ class MissionLifecycleMixin:
                 {},
             )
             updated = self._require_mission(conn, mission_id)
+            if memory_handoff is not None:
+                candidates=memory_handoff.get('candidates') if isinstance(memory_handoff,dict) else None
+                valid_shape=isinstance(candidates,list) and all(isinstance(item,dict) for item in candidates[:8])
+                user_id=str(_loads(mission['context_json'],{}).get('profile_user_id') or '')
+                candidates=candidates[:8] if valid_shape and success and user_id else []
+                reason=str(memory_handoff.get('reason') or 'no_reusable_memory') if isinstance(memory_handoff,dict) else 'malformed_extraction_decision'
+                if not success:reason='delivery_not_accepted'
+                elif not user_id:reason='profile_owner_unbound'
+                elif not valid_shape:reason='malformed_extraction_decision'
+                key=f"memory-handoff:{mission_id}:plan:{mission['plan_version']}"
+                event='memory_handoff_decided' if success else 'memory_handoff_attempt_decided'
+                if not success:key+=':attempt:'+uuid.uuid4().hex
+                self._add_event(conn,mission_id,event,mission['status'],next_status,actor,
+                    '提炼决定已持久化，独立于候选队列可用性',
+                    {'schema_version':'memory-handoff.v1','handoff_key':key,'mission_id':mission_id,
+                     'plan_version':int(mission['plan_version']),'project_id':str(mission['project_id'] or ''),'user_id':user_id,
+                     'proposed_by':actor,'candidates':candidates,'status':'pending' if candidates else 'skipped',
+                     'reason':reason[:500],'diagnostics':list(memory_handoff.get('diagnostics') or [])[:8] if isinstance(memory_handoff,dict) else []},event_key=key)
             self._queue_notification(
                 conn,
                 mission=updated,

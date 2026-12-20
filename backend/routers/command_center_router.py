@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import hashlib
 import hmac
 import json
 import os
+import re
+import sqlite3
 import uuid
 from typing import Any, Optional
 
@@ -15,8 +18,11 @@ from urllib.parse import quote
 from services.mission_artifact_reader import read_artifact
 
 from database import get_db
-from routers.auth_router import get_current_user, require_role
+from routers.auth_router import get_current_user, require_role, get_user_service
+from services import zhixing_rules, zhixing_receipts, zhixing_sync
 from services.agent_capability_registry import agent_capability_registry
+from services.zhixing_guidance import guidance_catalog
+from services.zhixing_receipts import receipt_view
 from services.business_flow_service import business_flow_registry
 from services.execution_evidence_service import execution_evidence_service
 from services.compensation_service import compensation_service
@@ -745,6 +751,210 @@ def command_center_agent_space(
         mission_id=mission_id,
         owner_user_id=_owner_scope(user),
     )
+
+
+@router.get("/api/v3/command-center/zhixing")
+def command_center_zhixing(response: Response, _user: dict = Depends(get_current_user)):
+    response.headers["Cache-Control"] = "private, no-store"
+    return guidance_catalog()
+
+
+@router.get("/api/v3/command-center/zhixing/receipts")
+def command_center_graph_receipts(response: Response, user: dict = Depends(get_current_user)):
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["Vary"] = "Authorization"
+    owner = _profile_user_id(user)
+    if not owner:
+        raise HTTPException(status_code=403, detail="请先确认任务所有者")
+    with command_center_service.connect() as conn:
+        view = receipt_view(conn, owner)
+    if view["items"]:
+        names = {str(p.get("id")):str(p.get("name") or "") for p in command_center_service._list_projects()}
+        for item in view["items"]:
+            item["project_name"] = names.get(item["project_id"], "")
+    return view
+
+
+class ZhixingRuleDecision(BaseModel):
+    model_config = {"extra": "forbid"}
+    action: str = Field(..., pattern="^(approve|reject|revoke|optimize|retire|dismiss)$")
+    token: str = Field(..., pattern="^[a-f0-9]{64}$")
+    revision: int = Field(..., ge=0, strict=True)
+
+
+def _rule_owner(user: dict = Depends(get_current_user), svc=Depends(get_user_service)):
+    uid = _profile_user_id(user)
+    if uid != zhixing_rules.OWNER or not _is_admin(user) or user.get("type") not in (None,"access"):
+        raise HTTPException(status_code=403, detail="仅限图谱所有者")
+    account = svc.get_active_user_by_id(int(uid))
+    if (not account or str(account.id)!=uid or not account.is_active or account.role!="admin"
+            or user.get("username")!=account.username):
+        raise HTTPException(status_code=403, detail="请使用图谱所有者账号")
+    return user
+
+
+_INBOX_PRIORITY = {"sync": 0, "retire": 1, "optimize": 2, "candidate": 3}
+
+
+def _inbox_digest(value: str) -> str:
+    if not re.fullmatch(r"[0-9a-f]{64}", value):
+        raise ValueError("无效的审核标识")
+    return value
+
+
+def _inbox_sync(warnings):
+    view = zhixing_sync.view()
+    if view["status"] in ("ready", "rejected"):
+        return []
+    if view["status"] != "pending":
+        delayed = view["status"] == "stale" or "延迟" in view.get("reason", "")
+        warnings.append("图谱同步检查已延迟，暂不能确认。" if delayed else "图谱同步暂不可用。")
+        return []
+    active, latest = view["active"], view["latest"]
+    old, new = active["version"], latest["version"]
+    before, after = _inbox_digest(active["sha256"]), _inbox_digest(latest["sha256"])
+    # An outage rotates the decision token, but the same two snapshots need only one reminder.
+    key = hashlib.sha256(f"sync:{before}:{after}".encode()).hexdigest()
+    categories = [change["category"] for change in view["changes"]]
+    scope = "基础指导 · 同版本调整" if old == new else "基础指导 · 版本变更"
+    summary = f"共 {len(categories)} 处变化，涉及 {categories.count('rule')} 处规则、{categories.count('permission')} 处权限。"
+    return [dict(kind="sync", id="guidance", token=_inbox_digest(view["token"]), key=key,
+                 title=f"知行图谱 {old} → {new}" if old != new else f"知行图谱 {old} 内容更新",
+                 summary=summary, scope=scope)]
+
+
+def _inbox_rule(rule):
+    if rule["state"] == "pending":
+        kind, token = "candidate", rule["token"]
+        summary = f"同类任务共 {int(rule['total'])} 项，其中 {int(rule['count'])} 项有相同记录。"
+    else:
+        impact = rule.get("impact") or {}
+        kind = impact.get("recommendation")
+        if (rule["state"] != "active" or impact.get("status") != "sufficient"
+                or kind not in ("optimize", "retire")):
+            return None
+        token = impact["token"]
+        action = "优化" if kind == "optimize" else "淘汰"
+        before, after = int(impact["before"]["n"]), int(impact["after"]["n"])
+        summary = f"对比启用前 {before} 项和启用后 {after} 项任务，建议{action}规则。"
+    rid, token = _inbox_digest(rule["id"]), _inbox_digest(token)
+    key = hashlib.sha256(f"{kind}:{rid}:{token}".encode()).hexdigest()
+    return dict(kind=kind, id=rid, token=token, key=key, title=rule["title"][:80], summary=summary)
+
+
+def _inbox_rules(owner, warnings):
+    view = zhixing_rules.list_rules(zhixing_receipts.STORE, owner)
+    if view["status"] != "ready":
+        warnings.append("项目规则同步已延迟，暂不能确认。" if view["status"] == "stale" else "项目规则暂不可用。")
+        return []
+    entries = []
+    for rule in view["items"]:
+        try:
+            item = _inbox_rule(rule)
+            if item:
+                entries.append((item, rule["project_id"], rule["mission_type"]))
+        except (KeyError, TypeError, ValueError, AttributeError, OverflowError):
+            if "部分项目规则暂不能确认。" not in warnings:
+                warnings.append("部分项目规则暂不能确认。")
+    if not entries:
+        return []
+    try:
+        names = {str(p["id"]): p.get("name") for p in command_center_service._list_projects()}
+    except Exception:
+        names = {}
+        warnings.append("暂时无法读取项目名称。")
+    for item, project, mode in entries:
+        label = {"software": "代码开发", "document": "研发办公"}.get(mode, "项目任务")
+        item["scope"] = f"{names.get(project) or '关联项目'} · {label}"
+    return [item for item, _, _ in entries]
+
+
+@router.get("/api/v3/command-center/zhixing/inbox")
+def zhixing_inbox(response: Response, user: dict = Depends(_rule_owner)):
+    """Project the two local, independently refreshed review stores without polling the graph."""
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["Vary"] = "Authorization"
+    items, warnings = [], []
+    try:
+        items.extend(_inbox_sync(warnings))
+    except Exception:
+        warnings.append("暂时无法读取图谱同步记录。")
+    try:
+        items.extend(_inbox_rules(_profile_user_id(user), warnings))
+    except Exception:
+        warnings.append("暂时无法读取项目规则。")
+    items.sort(key=lambda item: (_INBOX_PRIORITY[item["kind"]], item["id"]))
+    return {"items": items, "warnings": warnings}
+
+
+class ZhixingSyncDecision(BaseModel):
+    model_config = {"extra":"forbid"}
+    action: str = Field(...,pattern="^(approve|reject)$")
+    token: str = Field(...,pattern="^[a-f0-9]{64}$")
+
+
+@router.get("/api/v3/command-center/zhixing/sync")
+def guidance_sync_view(response: Response, user: dict = Depends(_rule_owner)):
+    response.headers["Cache-Control"]="private, no-store"
+    response.headers["Vary"]="Authorization"
+    try:
+        view=zhixing_sync.view()
+    except zhixing_sync.ERRORS:
+        raise HTTPException(status_code=503,detail="暂无法读取基础指导同步记录")
+    return {**view,"username":user["username"],
+            "requires_login":user.get("auth_mode") not in (None,"authenticated")}
+
+
+@router.post("/api/v3/command-center/zhixing/sync/decision")
+def guidance_sync_decide(data: ZhixingSyncDecision,response: Response,user: dict = Depends(_rule_owner)):
+    response.headers["Cache-Control"]="private, no-store"
+    if user.get("auth_mode") not in (None,"authenticated"):
+        raise HTTPException(status_code=403,detail="请先验证本人账号")
+    try:
+        return zhixing_sync.decide(_profile_user_id(user),data.action,data.token)
+    except zhixing_sync.Conflict:
+        raise HTTPException(status_code=409,detail="图谱或审核状态已变化，请刷新后重新核对差异")
+    except zhixing_sync.ERRORS:
+        raise HTTPException(status_code=503,detail="图谱未通过实时校验，请稍后重试")
+
+
+@router.get("/api/v3/command-center/zhixing/rules")
+def graph_rule_list(response: Response, user: dict = Depends(_rule_owner)):
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["Vary"] = "Authorization"
+    try:
+        view = zhixing_rules.list_rules(zhixing_receipts.STORE,_profile_user_id(user))
+    except (zhixing_rules.RulesUnavailable,sqlite3.Error,OSError,ValueError,KeyError,TypeError):
+        view = {"status":"unavailable","synced_at":"","revision":0,"items":[]}
+    if view["items"]:
+        names = {str(p.get("id")):str(p.get("name") or "") for p in command_center_service._list_projects()}
+        for item in view["items"]:
+            item["project_name"] = names.get(item["project_id"],"")
+    view["username"] = user["username"]
+    view["guidance_pending"] = zhixing_sync.pending()
+    view["requires_login"] = user.get("auth_mode") not in (None,"authenticated")
+    return view
+
+
+@router.post("/api/v3/command-center/zhixing/rules/{rule_id}/decision")
+def graph_rule_decide(rule_id: str, data: ZhixingRuleDecision, response: Response,
+                      user: dict = Depends(_rule_owner)):
+    response.headers["Cache-Control"] = "private, no-store"
+    if user.get("auth_mode") not in (None,"authenticated"):
+        raise HTTPException(status_code=403, detail="请先验证本人账号")
+    try:
+        if data.action in ("reject","revoke"):
+            return zhixing_rules.decide(zhixing_receipts.STORE,None,_profile_user_id(user),
+                                        rule_id,data.action,data.token,data.revision)
+        with command_center_service.connect() as source:
+            if getattr(command_center_service.repository, "backend", "")=="postgresql":
+                source.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+            return zhixing_rules.decide(zhixing_receipts.STORE,source,_profile_user_id(user),
+                                        rule_id,data.action,data.token,data.revision)
+    except zhixing_rules.ReviewConflict:
+        raise HTTPException(status_code=409, detail="候选、来源或规则版本已变化，请重新查看")
+    except (zhixing_rules.RulesUnavailable,sqlite3.Error,OSError,ValueError,KeyError,TypeError):
+        raise HTTPException(status_code=503, detail="图谱或回执暂不可用，未确认变更")
 
 
 @router.get("/api/v3/command-center/missions")

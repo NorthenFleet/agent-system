@@ -1,4 +1,7 @@
+import pytest
+
 import importlib.util
+import json
 import sqlite3
 from pathlib import Path
 
@@ -25,6 +28,7 @@ class _Client:
         return {"status": "accepted", "projection_id": "projection-1"}
 
 
+@pytest.mark.usefixtures("synthetic_mission_source")
 def test_backfill_projects_published_candidates_with_stable_scope(tmp_path):
     db_path = str(tmp_path / "unified.db")
     MemoryFeedbackService(db_path)
@@ -42,6 +46,12 @@ def test_backfill_projects_published_candidates_with_stable_scope(tmp_path):
                 'optimus','admin','now','project-memory:memory-1','now','now','now')
         """
     )
+    conn.execute("""INSERT INTO project_context_memories
+        (id,user_id,project_id,memory_key,title,content,source_ref,metadata,created_at,updated_at)
+        VALUES ('memory-1','user-1','project-1','decision.approval','审批规则','批准后执行','mission:1',
+                '{"candidate_id":"candidate-1"}','now','now')""")
+    conn.execute('UPDATE memory_candidates SET source_snapshot=? WHERE id=?',
+        (json.dumps({'schema_version':'mission-memory-source.v1','fingerprint':'0'*64}),'candidate-1'))
     conn.commit()
     conn.close()
     client = _Client()

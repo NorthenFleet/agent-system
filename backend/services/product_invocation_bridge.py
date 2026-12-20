@@ -24,11 +24,13 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
+from urllib.parse import quote
 
 import httpx
 
@@ -331,24 +333,130 @@ def _resolve_product_config(product_id: str) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 ACTION_TEMPLATES: dict[str, dict[str, Any]] = {
-    # one-sim 动作
-    "one-sim.health": {"method": "GET", "endpoint": "/health", "requires_auth": False},
-    "one-sim.state": {"method": "GET", "endpoint": "/api/planning/situation/state", "requires_auth": True},
-    "one-sim.scenarios": {"method": "GET", "endpoint": "/api/scenarios", "requires_auth": False},
+    # ---------------- OneSim / AI Planning 5130：只读观测 ----------------
+    "one-sim.health": {
+        "product": "one-sim", "label": "健康检查", "group": "观测",
+        "method": "GET", "endpoint": "/health", "requires_auth": False,
+    },
+    "one-sim.scenarios": {
+        "product": "one-sim", "label": "想定列表", "group": "观测",
+        "method": "GET", "endpoint": "/api/scenarios", "requires_auth": False,
+    },
+    "one-sim.simulation-catalog": {
+        "product": "one-sim", "label": "仿真器目录", "group": "观测",
+        "method": "GET", "endpoint": "/api/research/simulations/catalog", "requires_auth": False,
+    },
+    "one-sim.runs": {
+        "product": "one-sim", "label": "运行记录", "group": "观测",
+        "method": "GET", "endpoint": "/api/research/simulations/runs", "requires_auth": False,
+    },
+    "one-sim.batches": {
+        "product": "one-sim", "label": "批次记录", "group": "观测",
+        "method": "GET", "endpoint": "/api/research/simulations/batches", "requires_auth": False,
+    },
+    "one-sim.events": {
+        "product": "one-sim", "label": "运行事件流", "group": "观测",
+        "method": "GET", "endpoint": "/api/research/simulations/events", "requires_auth": False,
+    },
+    "one-sim.supervisor-status": {
+        "product": "one-sim", "label": "规划调度器状态", "group": "观测",
+        "method": "GET", "endpoint": "/api/planning/supervisor/status", "requires_auth": False,
+    },
+    "one-sim.situation": {
+        "product": "one-sim", "label": "实时态势", "group": "观测",
+        "method": "GET", "endpoint": "/api/planning/situation/state", "requires_auth": False,
+        "note": "需要已加载想定的运行会话，否则 503",
+    },
 
-    # ai-planning-5130 动作
-    "planning.health": {"method": "GET", "endpoint": "/api/health", "requires_auth": True},
-    "planning.scenarios": {"method": "GET", "endpoint": "/api/scenarios", "requires_auth": True},
-    "planning.supervisor-status": {"method": "GET", "endpoint": "/api/planning/supervisor/status", "requires_auth": True},
-    "planning.supervisor-start": {"method": "POST", "endpoint": "/api/planning/supervisor/start", "requires_auth": True},
-    "planning.supervisor-stop": {"method": "POST", "endpoint": "/api/planning/supervisor/stop", "requires_auth": True},
-    "planning.replan": {"method": "POST", "endpoint": "/api/planning/supervisor/replan", "requires_auth": True},
-    "planning.generate-plan": {"method": "POST", "endpoint": "/api/planning/situation/generate-plan", "requires_auth": True},
+    # ---------------- OneSim：控制（会改变系统状态）----------------
+    "one-sim.simulation-preflight": {
+        "product": "one-sim", "label": "启动前检查", "group": "控制",
+        "method": "POST", "endpoint": "/api/research/simulations/preflight", "requires_auth": False,
+    },
+    "one-sim.simulation-start": {
+        "product": "one-sim", "label": "启动仿真", "group": "控制", "danger": True,
+        "method": "POST", "endpoint": "/api/research/simulations/start", "requires_auth": False,
+    },
+    "one-sim.batch-start": {
+        "product": "one-sim", "label": "批量启动", "group": "控制", "danger": True,
+        "method": "POST", "endpoint": "/api/research/simulations/batch-start", "requires_auth": False,
+    },
+    "one-sim.run-pause": {
+        "product": "one-sim", "label": "暂停运行", "group": "控制",
+        "method": "POST", "endpoint": "/api/research/simulations/runs/{entry_id}/pause",
+        "path_params": ["entry_id"], "requires_auth": False,
+    },
+    "one-sim.run-resume": {
+        "product": "one-sim", "label": "恢复运行", "group": "控制",
+        "method": "POST", "endpoint": "/api/research/simulations/runs/{entry_id}/resume",
+        "path_params": ["entry_id"], "requires_auth": False,
+    },
+    "one-sim.run-cancel": {
+        "product": "one-sim", "label": "取消运行", "group": "控制", "danger": True,
+        "method": "POST", "endpoint": "/api/research/simulations/runs/{entry_id}/cancel",
+        "path_params": ["entry_id"], "requires_auth": False,
+    },
+    "one-sim.batch-cancel": {
+        "product": "one-sim", "label": "取消批次", "group": "控制", "danger": True,
+        "method": "POST", "endpoint": "/api/research/simulations/batches/{batch_id}/cancel",
+        "path_params": ["batch_id"], "requires_auth": False,
+    },
+    "one-sim.supervisor-start": {
+        "product": "one-sim", "label": "启动调度器", "group": "控制", "danger": True,
+        "method": "POST", "endpoint": "/api/planning/supervisor/start", "requires_auth": False,
+    },
+    "one-sim.supervisor-stop": {
+        "product": "one-sim", "label": "停止调度器", "group": "控制", "danger": True,
+        "method": "POST", "endpoint": "/api/planning/supervisor/stop", "requires_auth": False,
+    },
+    "one-sim.supervisor-replan": {
+        "product": "one-sim", "label": "触发重规划", "group": "控制",
+        "method": "POST", "endpoint": "/api/planning/supervisor/replan", "requires_auth": False,
+    },
 
-    # openclaw-3021 动作（本地）
-    "3021.health": {"method": "GET", "endpoint": "/health", "requires_auth": False},
-    "3021.products": {"method": "GET", "endpoint": "/api/v2/products", "requires_auth": False},
-    "3021.tasks": {"method": "GET", "endpoint": "/api/v2/tasks", "requires_auth": False},
+    # ---------------- ai-planning-5130（同一服务的旧动作名，保留兼容）----------------
+    "planning.health": {
+        "product": "ai-planning-5130", "label": "健康检查", "group": "观测",
+        "method": "GET", "endpoint": "/api/health", "requires_auth": False,
+    },
+    "planning.scenarios": {
+        "product": "ai-planning-5130", "label": "想定列表", "group": "观测",
+        "method": "GET", "endpoint": "/api/scenarios", "requires_auth": False,
+    },
+    "planning.supervisor-status": {
+        "product": "ai-planning-5130", "label": "规划调度器状态", "group": "观测",
+        "method": "GET", "endpoint": "/api/planning/supervisor/status", "requires_auth": False,
+    },
+    "planning.supervisor-start": {
+        "product": "ai-planning-5130", "label": "启动调度器", "group": "控制", "danger": True,
+        "method": "POST", "endpoint": "/api/planning/supervisor/start", "requires_auth": False,
+    },
+    "planning.supervisor-stop": {
+        "product": "ai-planning-5130", "label": "停止调度器", "group": "控制", "danger": True,
+        "method": "POST", "endpoint": "/api/planning/supervisor/stop", "requires_auth": False,
+    },
+    "planning.replan": {
+        "product": "ai-planning-5130", "label": "触发重规划", "group": "控制",
+        "method": "POST", "endpoint": "/api/planning/supervisor/replan", "requires_auth": False,
+    },
+    "planning.generate-plan": {
+        "product": "ai-planning-5130", "label": "生成计划", "group": "控制",
+        "method": "POST", "endpoint": "/api/planning/situation/generate-plan", "requires_auth": False,
+    },
+
+    # ---------------- openclaw-3021（本地）----------------
+    "3021.health": {
+        "product": "openclaw-3021", "label": "健康检查", "group": "观测",
+        "method": "GET", "endpoint": "/health", "requires_auth": False,
+    },
+    "3021.products": {
+        "product": "openclaw-3021", "label": "产品矩阵", "group": "观测",
+        "method": "GET", "endpoint": "/api/v2/products", "requires_auth": False,
+    },
+    "3021.tasks": {
+        "product": "openclaw-3021", "label": "任务列表", "group": "观测",
+        "method": "GET", "endpoint": "/api/v2/tasks", "requires_auth": False,
+    },
 }
 
 
@@ -415,6 +523,23 @@ class ProductInvocationBridge:
         template = ACTION_TEMPLATES.get(action, {})
         final_method = method or template.get("method", "GET")
         final_endpoint = endpoint or template.get("endpoint")
+
+        # 路径参数替换：/runs/{entry_id}/pause ← params/payload 里的 entry_id
+        if final_endpoint and "{" in final_endpoint:
+            supplied = {**(params or {}), **(payload or {})}
+            consumed: list[str] = []
+            for name in re.findall(r"\{([A-Za-z0-9_]+)\}", final_endpoint):
+                value = supplied.get(name)
+                if value in (None, ""):
+                    record = InvocationRecord(product_id, action, final_endpoint, final_method, invoked_by)
+                    record.request_payload = payload
+                    result = record.mark_error(f"缺少路径参数：{name}")
+                    _append_log(result)
+                    return result
+                final_endpoint = final_endpoint.replace("{" + name + "}", quote(str(value), safe=""))
+                consumed.append(name)
+            if params and consumed:
+                params = {key: val for key, val in params.items() if key not in consumed}
 
         if not final_endpoint:
             record = InvocationRecord(product_id, action, "N/A", final_method, invoked_by)
@@ -525,15 +650,21 @@ class ProductInvocationBridge:
         return logs[-limit:]
 
     def get_available_actions(self, product_id: str | None = None) -> list[dict[str, Any]]:
-        """列出可用的动作模板。"""
+        """列出可用的动作模板（按 product 字段归属，而不是按键名前缀猜）。"""
         actions = []
         for key, tpl in ACTION_TEMPLATES.items():
-            if product_id and not key.startswith(product_id.split("-")[0]):
+            if product_id and tpl.get("product") != product_id:
                 continue
             actions.append({
                 "action": key,
+                "product_id": tpl.get("product"),
+                "label": tpl.get("label") or key,
+                "group": tpl.get("group", "观测"),
                 "method": tpl["method"],
                 "endpoint": tpl["endpoint"],
+                "path_params": tpl.get("path_params", []),
+                "danger": bool(tpl.get("danger")),
+                "note": tpl.get("note", ""),
                 "requires_auth": tpl.get("requires_auth", False),
             })
         return actions

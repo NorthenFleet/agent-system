@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import logging
 import os
@@ -11,6 +12,8 @@ import socket
 import uuid
 from typing import Any, Optional
 from services.execution_contract_ids import contract_items
+from services.zhixing_guidance import approved_step_guidance, retrieval_metadata
+from services.agent_policy_service import AgentPolicyService, AgentPolicyError, PolicyVersionChanged
 
 from services.command_center_service import (
     CommandCenterError,
@@ -306,8 +309,14 @@ def normalize_plan(
             "depends_on": sorted(set(dependencies)),
             "input": raw.get("input") if isinstance(raw.get("input"), dict) else {},
         }
+        if 'required_evidence' in raw and (not isinstance(raw['required_evidence'], list) or
+                                         any(not isinstance(item, str) for item in raw['required_evidence'])):
+            raise ValueError('required_evidence must be a string array')
         for list_field in ("required_tools", "deliverables", "acceptance_criteria", "evidence_required"):
-            normalized_list = _normalize_string_list(raw.get(list_field))
+            value = raw.get(list_field)
+            if list_field == 'evidence_required' and isinstance(raw.get('required_evidence'), list):
+                value = list(dict.fromkeys([*_normalize_string_list(value), *_normalize_string_list(raw['required_evidence'])]))
+            normalized_list = _normalize_string_list(value)
             if normalized_list:
                 normalized_step[list_field] = normalized_list
         risk_level = str(raw.get("risk_level") or "").strip().lower()
@@ -366,9 +375,12 @@ def normalize_plan(
 def normalize_memory_candidates(
     payload: dict[str, Any] | None,
     mission: dict[str, Any],
+    diagnostics: list | None = None,
 ) -> list[dict[str, Any]]:
+    diagnostics=diagnostics if diagnostics is not None else []
     raw_candidates = payload.get("memory_candidates") if isinstance(payload, dict) else []
     if not isinstance(raw_candidates, list):
+        diagnostics.append('candidate_list_invalid')
         return []
     profile_user_id = str(
         (mission.get("context") or {}).get("profile_user_id") or ""
@@ -379,9 +391,15 @@ def normalize_memory_candidates(
     seen: set[tuple[str, str, str]] = set()
     for raw in raw_candidates[:8]:
         if not isinstance(raw, dict):
+            diagnostics.append('candidate_shape_invalid')
+            continue
+        raw_refs=raw.get('evidence_refs')
+        if not isinstance(raw_refs,list) or any(not isinstance(value,str) for value in raw_refs[:20]):
+            diagnostics.append('candidate_evidence_refs_invalid')
             continue
         target_scope = str(raw.get("target_scope") or "").strip().lower()
         if target_scope not in {"profile", "project", "agent"}:
+            diagnostics.append('candidate_target_invalid')
             continue
         if target_scope == "profile" and not profile_user_id:
             continue
@@ -391,13 +409,16 @@ def normalize_memory_candidates(
         title = str(raw.get("title") or "").strip()
         memory_key = str(raw.get("memory_key") or "").strip()
         if not content or not memory_key:
+            diagnostics.append('candidate_content_or_key_missing')
             continue
         agent_id = str(raw.get("agent_id") or "optimus").strip()
         if agent_id not in VALID_AGENTS:
-            agent_id = "optimus"
+            diagnostics.append('candidate_agent_unknown')
+            continue
         step_id = str(raw.get("step_id") or "").strip()
-        if step_id not in valid_step_ids:
-            step_id = ""
+        if step_id and step_id not in valid_step_ids:
+            diagnostics.append('candidate_step_unknown')
+            continue
         importance = str(raw.get("importance") or "normal").strip().lower()
         if importance not in {"critical", "high", "normal", "low"}:
             importance = "normal"
@@ -418,9 +439,9 @@ def normalize_memory_candidates(
             "step_id": step_id,
             "evidence_refs": [
                 str(item).strip()[:300]
-                for item in (raw.get("evidence_refs") or [])
+                for item in raw_refs[:20]
                 if str(item).strip()
-            ][:20],
+            ],
         }
         dedupe_key = (target_scope, candidate["memory_key"], candidate["content"])
         if dedupe_key in seen:
@@ -443,6 +464,7 @@ class CommandCenterWorker:
         context_service: Optional[ContextRetrievalService] = None,
         memory_service: Optional[MemoryFeedbackService] = None,
         workflow_runtime: Optional[WorkflowRuntimeRouter] = None,
+        policy_service: Optional[AgentPolicyService] = None,
     ):
         self.service = service
         self.executor = executor or OpenClawTaskExecutor(
@@ -476,6 +498,7 @@ class CommandCenterWorker:
             self.work_runs = WorkRunService(work_run_path)
         self.sender = sender or FeishuOutboxSender()
         self.context_service = context_service
+        self.policy_service = policy_service or (AgentPolicyService() if context_service is context_retrieval_service else None)
         self.memory_service = memory_service
         self.workflow_runtime = workflow_runtime or WorkflowRuntimeRouter(
             checkpoint_path,
@@ -818,6 +841,48 @@ class CommandCenterWorker:
                 pack_id,
             )
 
+    async def _compile_context_policy(self, mission, *, agent_id, purpose, plan_version):
+        if self.policy_service is None:
+            return None
+        context = mission.get("context") if isinstance(mission.get("context"), dict) else {}
+        user_context = context.get("user_context") if isinstance(context.get("user_context"), dict) else {}
+        refs = user_context.get("project_rules_refs", [])
+        if not isinstance(refs, list) or any(not isinstance(ref, dict) or ref.get("project_id") != mission.get("project_id") for ref in refs):
+            raise AgentPolicyError("project_policy_scope_mismatch")
+        task_refs = []
+        for ref in refs:
+            content = ref.get("content")
+            if not isinstance(content, str) or hashlib.sha256(content.encode()).hexdigest() != ref.get("content_hash"):
+                raise AgentPolicyError("task_constraint_hash_mismatch")
+            digest = ref["content_hash"]
+            task_refs.append({**ref, "source_ref": f"task:{mission['id']}:constraints:{digest}", "revision": digest,
+                              "provenance": {"kind": "user_task_constraint", "mission_id": mission["id"],
+                                             "input_key": "context.user_context.project_rules_refs",
+                                             "submitted_source_ref": str(ref.get("source_ref") or "")[:500],
+                                             "submitted_revision": str(ref.get("revision") or "")[:200]}})
+        refs = task_refs
+        compiled = await asyncio.to_thread(self.policy_service.compile, agent_id, refs)
+        if purpose in {"execution", "evaluation"}:
+            planning = self.service.get_context_binding(mission["id"], plan_version=plan_version, purpose="planning")
+            prior = (((planning or {}).get("retrieval_health") or {}).get("agent_policy") or {}).get("receipt") or {}
+            if compiled is None and agent_id in prior.get("pilot_agent_ids", []):
+                raise PolicyVersionChanged("approved_policy_agent_removed_requires_replan")
+        if compiled is not None:
+            inputs = await asyncio.to_thread(self.policy_service.native_inputs, compiled)
+            compiled["receipt"]["native_projection_hashes"] = inputs
+            compiled["receipt"]["native_agents_sha256"] = inputs[agent_id]
+        if compiled is not None and purpose in {"execution", "evaluation"}:
+            planning = self.service.get_context_binding(mission["id"], plan_version=plan_version, purpose="planning")
+            receipt = (((planning or {}).get("retrieval_health") or {}).get("agent_policy") or {}).get("receipt") or {}
+            if receipt.get("manifest_sha256") != compiled["receipt"]["manifest_sha256"]:
+                raise PolicyVersionChanged("policy_version_changed_requires_replan")
+            if receipt.get("project_rules_refs") != compiled["receipt"]["project_rules_refs"]:
+                raise PolicyVersionChanged("project_policy_revision_changed_requires_replan")
+            if (receipt.get("native_projection_hashes") != compiled["receipt"]["native_projection_hashes"]
+                or receipt.get("runtime_config_fingerprint") != compiled["receipt"]["runtime_config_fingerprint"]):
+                raise PolicyVersionChanged("approved_native_inputs_changed_requires_replan")
+        return compiled
+
     async def _ensure_context_pack(
         self,
         mission: dict[str, Any],
@@ -832,6 +897,7 @@ class CommandCenterWorker:
     ) -> tuple[dict[str, Any] | None, str]:
         if not self.context_service:
             return None, ""
+        compiled = await self._compile_context_policy(mission, agent_id=agent_id, purpose=purpose, plan_version=plan_version)
         existing = self.service.get_context_binding(
             mission["id"],
             plan_version=plan_version,
@@ -846,6 +912,14 @@ class CommandCenterWorker:
                 self.context_service.get_pack,
                 existing["context_pack_id"],
             )
+            if pack:
+                if compiled is not None:
+                    stored = self.context_service.agent_policy_receipt(pack)
+                    if stored is None or any(stored.get(key) != compiled["receipt"].get(key) for key in
+                                             ("policy_hash", "native_agents_sha256", "native_projection_hashes", "runtime_config_fingerprint")):
+                        if purpose == "execution":
+                            raise PolicyVersionChanged("bound_policy_changed_requires_replan")
+                        pack = None
             if pack:
                 rendered = self.context_service.render_prompt_context(
                     pack,
@@ -878,6 +952,7 @@ class CommandCenterWorker:
                 purpose=purpose,
                 limit=limit,
                 persist=True,
+                **({"agent_policy": compiled} if compiled is not None else {}),
             )
             binding = self.service.bind_context_pack(
                 mission["id"],
@@ -907,7 +982,11 @@ class CommandCenterWorker:
                 suffix=agent_id,
             )
             return binding, rendered
+        except AgentPolicyError:
+            raise
         except Exception as exc:
+            if compiled is not None:
+                raise AgentPolicyError("required_policy_context_snapshot_unavailable") from exc
             logger.exception(
                 "Context retrieval failed for mission %s purpose %s",
                 mission["id"],
@@ -943,6 +1022,7 @@ class CommandCenterWorker:
             if isinstance(mission.get("context"), dict)
             else {}
         )
+        user_context = retrieval_metadata(user_context)
         query = "\n".join(
             part
             for part in (
@@ -1006,12 +1086,16 @@ class CommandCenterWorker:
     async def _bound_planning_context(self, mission: dict[str, Any]) -> str:
         if not self.context_service:
             return ""
+        compiled = await self._compile_context_policy(mission, agent_id="optimus", purpose="evaluation",
+                                                       plan_version=int(mission.get("plan_version") or 0))
         binding = self.service.get_context_binding(
             mission["id"],
             plan_version=int(mission.get("plan_version") or 0),
             purpose="planning",
         )
         if not binding:
+            if compiled is not None:
+                raise AgentPolicyError("approved_planning_policy_binding_missing")
             return ""
         if binding.get("context_pack_id"):
             pack = await asyncio.to_thread(
@@ -1019,9 +1103,14 @@ class CommandCenterWorker:
                 binding["context_pack_id"],
             )
             if pack:
+                if compiled is not None:
+                    stored = self.context_service.agent_policy_receipt(pack)
+                    if stored is None or any(stored.get(key) != compiled["receipt"].get(key) for key in
+                                             ("policy_hash", "native_agents_sha256", "native_projection_hashes", "runtime_config_fingerprint")):
+                        raise PolicyVersionChanged("evaluation_policy_snapshot_changed_requires_replan")
                 rendered = self.context_service.render_prompt_context(
                     pack,
-                    max_chars=8000,
+                    max_chars=14000,
                 )
                 await self._record_context_effect(
                     mission,
@@ -1036,6 +1125,8 @@ class CommandCenterWorker:
                     suffix="optimus",
                 )
                 return rendered
+        if compiled is not None:
+            raise AgentPolicyError("approved_planning_policy_pack_unavailable")
         if binding.get("error"):
             return f"规划上下文检索曾降级：{binding['error'][:500]}"
         return ""
@@ -1062,7 +1153,11 @@ class CommandCenterWorker:
         mission = self.service.claim_planning_mission(self.worker_id)
         if not mission:
             return
-        context_binding, context_text = await self._planning_context(mission)
+        try:
+            context_binding, context_text = await self._planning_context(mission)
+        except AgentPolicyError as exc:
+            self.service.mark_planning_failed(mission["id"], "规则装配被阻断：" + str(exc), actor="command-center")
+            return
         prompt = self._planning_prompt(mission, context_text)
         result = await self.executor.execute(
             "agent_run",
@@ -1092,7 +1187,7 @@ class CommandCenterWorker:
         invalid_contract_fields = []
         for index, step in enumerate(valid_steps, start=1):
             fields = {key: step[key] for key in (
-                'required_tools', 'deliverables', 'acceptance_criteria', 'evidence_required'
+                'required_tools', 'deliverables', 'acceptance_criteria', 'evidence_required', 'required_evidence'
             ) if key in step}
             contract = step.get('output_contract')
             if isinstance(contract, dict):
@@ -1140,7 +1235,7 @@ class CommandCenterWorker:
                 f"{context_binding.get('error') or context_binding.get('status')}。"
             ).strip()
         try:
-            saved = self.service.save_plan(mission["id"], plan, created_by_agent_id="optimus")
+            saved = self.service.save_plan(mission["id"], plan, created_by_agent_id="optimus", _planning_binding=context_binding)
             await self._advise(saved, "plan")
             await self._record_context_effect(
                 mission,
@@ -1195,8 +1290,16 @@ class CommandCenterWorker:
 
     async def _execute_step(self, step: dict[str, Any]) -> None:
         lease_token = str(step.get("lease_token") or "")
+        try:
+            self.service.renew_step_lease(step['id'], lease_token=lease_token, lease_seconds=self.step_lease_seconds)
+        except InvalidMissionTransition:
+            logger.info('Discarded stale step before context or work-run claim: %s', step['id'])
+            return
         run = None
+        scoped = bool((step.get('evidence_scope') or {}).get('enforced'))
+        scoped_reservation_owned = False
         point_id = str((step.get("input") or {}).get("development_point_id") or "")
+        point_claimed = False
         task_id = str((step.get("input") or {}).get("task_id") or "")
         heartbeat = asyncio.create_task(
             self._heartbeat_step_lease(step["id"], lease_token),
@@ -1204,24 +1307,11 @@ class CommandCenterWorker:
         )
         try:
             mission = self.service.get_mission(step["mission_id"])
-            if point_id:
-                claimed = project_manager.transition_point(
-                    point_id,
-                    "claim",
-                    step["agent_id"],
-                    f"指挥中心开始执行：{step['title']}",
-                )
-                if not claimed:
-                    raise RuntimeError(f"development point not found: {point_id}")
-            if step["executor"] == deterministic.EXECUTOR:
-                context_binding, context_text = None, ""
-            else:
-                context_binding, context_text = await self._execution_context(mission, step)
-            self._raise_heartbeat_failure(heartbeat)
+            context_binding, context_text, receipt_binding = None, '', None
             stable_idempotency_key = str(
                 step.get("idempotency_key") or f"mission-step:{step['id']}"
             )
-            run = self.work_runs.claim(
+            claim_args = dict(
                 dispatch_id=f"mission-step:{step['id']}",
                 agent_id=step["agent_id"],
                 executor=step["executor"],
@@ -1234,7 +1324,9 @@ class CommandCenterWorker:
                 task_id=task_id,
                 development_point_id=point_id,
                 input_context={
+                    **(step.get("input") or {}),
                     "mission_id": mission["id"],
+                    "project_id": str(mission.get("project_id") or ""),
                     "mission_run_id": str(
                         (mission.get("mission_run") or {}).get("id") or ""
                     ),
@@ -1245,22 +1337,54 @@ class CommandCenterWorker:
                     "step": step,
                     "plan_version": mission["plan_version"],
                     "context_binding": context_binding or {},
-                    **(step.get("input") or {}),
                 },
                 lease_seconds=int(os.getenv("COMMAND_CENTER_STEP_TIMEOUT", "900")),
                 idempotency_key=stable_idempotency_key,
             )
-            self.service.attach_work_run(
-                step["id"],
-                run["id"],
-                lease_token=lease_token,
-            )
+            if scoped:
+                if self.work_runs.repository.source_of_truth != self.service.repository.source_of_truth:
+                    raise ValueError('scoped execution requires the canonical shared work-run repository')
+                claim_args['idempotency_key'] = stable_idempotency_key + ':evidence-attempt:' + str(int(step.get('attempt_count') or 0))
+                run, created = self.work_runs.claim_at_most_once(
+                    **claim_args,
+                    request_binding={
+                        'mission_id': mission['id'], 'project_id': str(mission.get('project_id') or ''),
+                        'plan_version': int(step['plan_version']), 'step_id': step['id'], 'agent_id': step['agent_id'],
+                        'evidence_scope': step.get('evidence_scope'),
+                        'attempt': int(step.get('attempt_count') or 0),
+                    })
+                if not created:
+                    logger.info('Discarded duplicate scoped execution attempt: %s', step['id'])
+                    return
+                scoped_reservation_owned = True
+                self.service.attach_work_run(step['id'], run['id'], lease_token=lease_token)
+            if step["executor"] != deterministic.EXECUTOR:
+                context_binding, context_text = await self._execution_context(mission, step)
+            receipt_binding = self.service.get_execution_receipt_binding(step['id'], context_binding=context_binding)
+            if scoped != (receipt_binding is not None):
+                raise PolicyVersionChanged('approved scope enrollment changed during execution')
+            if scoped:
+                self.work_runs.bind_execution_context_once(run['id'], context_binding, actor=step['agent_id'])
+                self.service.renew_step_lease(step['id'], lease_token=lease_token, lease_seconds=self.step_lease_seconds)
+            if point_id:
+                claimed = project_manager.transition_point(
+                    point_id, 'claim', step['agent_id'], f"指挥中心开始执行：{step['title']}")
+                if not claimed:
+                    raise RuntimeError(f'development point not found: {point_id}')
+                point_claimed = True
+            self._raise_heartbeat_failure(heartbeat)
+            if not scoped:
+                claim_args['input_context']['context_binding'] = context_binding or {}
+                run = self.work_runs.claim(**claim_args)
+                self.service.attach_work_run(step['id'], run['id'], lease_token=lease_token)
             self.work_runs.transition(
                 run["id"],
                 "running",
                 actor=step["agent_id"],
                 detail=f"Executing command-center step: {step['title']}",
             )
+            if receipt_binding is not None:
+                receipt_binding = {**receipt_binding, 'work_run_id': run['id']}
             if step["executor"] == deterministic.EXECUTOR:
                 # Bounded pure CPU operations; no model, shell, filesystem or network.
                 result = await self._execute_with_lease(
@@ -1315,6 +1439,8 @@ class CommandCenterWorker:
                     ),
                 )
             payload = result.to_dict()
+            if receipt_binding is not None:
+                payload['receipt_binding'] = receipt_binding
             if step["executor"] == code_workspace.EXECUTOR:
                 payload["code_workspace"] = candidate
                 if tool_receipt is not None:
@@ -1446,6 +1572,9 @@ class CommandCenterWorker:
         except asyncio.CancelledError:
             raise
         except Exception as exc:
+            if scoped and not scoped_reservation_owned:
+                logger.warning('Discarded unowned scoped attempt for %s: %s', step['id'], exc)
+                return
             logger.exception("Mission step execution failed: %s", step["id"])
             if run:
                 try:
@@ -1459,7 +1588,7 @@ class CommandCenterWorker:
                     )
                 except Exception:
                     logger.exception("Unable to mark work run failed: %s", run["id"])
-            if point_id:
+            if point_claimed:
                 try:
                     project_manager.transition_point(
                         point_id,
@@ -1477,6 +1606,7 @@ class CommandCenterWorker:
                     success=False,
                     actor="command-center",
                     lease_token=lease_token,
+                    **({"_policy_failure": exc} if isinstance(exc, AgentPolicyError) else {}),
                 )
             except InvalidMissionTransition:
                 logger.info("Discarded stale step failure: %s", step["id"])
@@ -1524,9 +1654,14 @@ class CommandCenterWorker:
         mission = self.service.claim_evaluation_mission(self.worker_id)
         if not mission:
             return
+        try:
+            context_text = await self._bound_planning_context(mission)
+        except AgentPolicyError as exc:
+            self.service.complete_mission(mission["id"], summary="最终评估规则核对被阻断，请按既有反馈流程重新规划：" + str(exc),
+                                          success=False, actor="command-center")
+            return
         await self._advise(mission, "delivery")
         mission = self.service.get_mission(mission["id"])
-        context_text = await self._bound_planning_context(mission)
         evaluation_binding = self.service.get_context_binding(
             mission["id"],
             plan_version=int(mission.get("plan_version") or 0),
@@ -1578,63 +1713,25 @@ class CommandCenterWorker:
         summary = str(
             (evaluation_payload or {}).get("summary") or result.output.strip()
         )[:4000]
-        candidates = normalize_memory_candidates(evaluation_payload, mission)
-        job = None
-        processed: dict[str, Any] | None = None
-        if candidates and self.memory_service:
-            source_snapshot = {
-                "mission_id": mission["id"],
-                "plan_version": mission.get("plan_version"),
-                "summary": summary,
-                "planning_context": (
-                    mission.get("planning_context") or {}
-                ).get("context_pack_id"),
-                "steps": [
-                    {
-                        "id": step.get("id"),
-                        "agent_id": step.get("agent_id"),
-                        "work_run_id": step.get("work_run_id"),
-                        "context_pack_id": (
-                            step.get("context_binding") or {}
-                        ).get("context_pack_id"),
-                    }
-                    for step in mission.get("steps", [])
-                ],
-            }
-            job = self.memory_service.enqueue_candidate_job(
-                user_id=str((mission.get("context") or {}).get("profile_user_id") or ""),
-                mission_id=mission["id"],
-                plan_version=int(mission.get("plan_version") or 0),
-                project_id=str(mission.get("project_id") or ""),
-                candidates=candidates,
-                proposed_by="optimus",
-                source_snapshot=source_snapshot,
-            )
-            try:
-                processed = self.memory_service.process_candidate_job(
-                    job["id"],
-                    owner=self.worker_id,
-                )
-            except Exception as exc:
-                logger.exception(
-                    "Memory candidate job deferred for mission %s",
-                    mission["id"],
-                )
-                self.service.record_memory_event(
-                    mission["id"],
-                    event_type="memory_candidate_generation_failed",
-                    actor="command-center",
-                    detail=f"长期记忆提炼已进入重试队列：{str(exc)[:900]}",
-                    metadata={"job_id": job["id"], "retrying": True},
-                )
-
+        extraction_diagnostics=[]
+        try:
+            candidates = normalize_memory_candidates(evaluation_payload, mission, extraction_diagnostics)
+        except (TypeError,ValueError,OverflowError):
+            candidates=[];extraction_diagnostics.append('candidate_normalization_invalid')
+        extraction_reason=('no_extraction_decision' if 'memory_candidates' not in evaluation_payload else
+            'invalid_extraction_decision' if extraction_diagnostics else 'no_reusable_memory')
         mission_success = verdict == "passed"
         completed_mission = self.service.complete_mission(
             mission["id"],
             summary=summary,
             success=mission_success,
             actor="optimus",
+            memory_handoff={"candidates":candidates,"reason":extraction_reason,"diagnostics":extraction_diagnostics[:8]},
         )
+        # Delivery and its extraction intent are now committed in the task owner.
+        # Queue loss is recoverable without repeating the business or evaluation.
+        await self._drain_memory_jobs()
+        mission_success=completed_mission["status"]=="completed"
         await self._record_context_effect(
             mission,
             evaluation_binding,
@@ -1644,13 +1741,15 @@ class CommandCenterWorker:
             reason_code="" if mission_success else f"evaluation_{verdict}",
             suffix="mission-result",
         )
-        created = list((processed or {}).get("candidates") or [])
-        if created:
-            self._record_memory_candidates_proposed(completed_mission["id"], created)
-
     async def _drain_memory_jobs(self) -> None:
         if not self.memory_service:
             return
+        reconcile=getattr(self.memory_service,"reconcile_handoffs",None)
+        if callable(reconcile):
+            try:
+                await asyncio.to_thread(reconcile,self.service,limit=20)
+            except Exception:
+                logger.exception("Durable memory handoff reconciliation failed")
         expire_due = getattr(
             self.memory_service, "process_due_memory_expirations", None
         )
@@ -1674,6 +1773,11 @@ class CommandCenterWorker:
                     )
         except Exception:
             logger.exception("Durable memory candidate queue failed")
+        if callable(reconcile):
+            try:
+                await asyncio.to_thread(reconcile,self.service,limit=20)
+            except Exception:
+                logger.exception("Durable memory handoff acknowledgement deferred")
         graph_sync = getattr(self.memory_service, "process_pending_graph_sync_jobs", None)
         if callable(graph_sync):
             try:
@@ -1959,6 +2063,7 @@ class CommandCenterWorker:
             if event.get("event_type") == "feedback_received"
         ][-3:]
         execution_contract = {
+            "evidence_scope": step.get("evidence_scope"),
             "evidence_items": contract_items(step, "evidence_required"),
             "acceptance_items": contract_items(step, "acceptance_criteria"),
             "phase": step.get("phase") or "",
@@ -1994,6 +2099,7 @@ class CommandCenterWorker:
             "<UPSTREAM_HANDOFFS>\n"
             f"{json.dumps(upstream_handoffs, ensure_ascii=False)}\n"
             "</UPSTREAM_HANDOFFS>\n"
+            f"{approved_step_guidance(mission, context_text)}"
             "<BACKGROUND_CONTEXT>\n"
             f"{context_text or '未检索到可用背景，禁止自行补造事实。'}\n"
             "</BACKGROUND_CONTEXT>\n"
@@ -2113,12 +2219,16 @@ class CommandCenterWorker:
             '"memory_key":"稳定且可去重的键","title":"简短标题","content":"可复用事实",'
             '"rationale":"为何值得长期保留","importance":"critical|high|normal|low",'
             '"confidence":0.0,"agent_id":"optimus","step_id":"可选步骤ID",'
-            '"evidence_refs":["step-id或[C编号]"]}]}\n'
+            '"evidence_refs":["当前步骤已持久化成果的完整本地URI"]}]}\n'
             "候选最多 6 条；只提炼未来任务仍有价值的用户偏好、长期约束、"
             "项目决策、可复用知识和智能体经验。禁止记录临时进度、一次性状态、"
             "口令、令牌、个人敏感信息或没有证据的推断。"
             "profile 只放用户/组织层长期事实；project 只放当前项目可复用知识；"
             "agent 只放指定智能体的执行经验。没有合格内容时返回空数组。"
+            "每条候选明确适用问题、方法或结论、有效边界、证据、反例及失效条件；"
+            "仅引用执行结果中当前步骤实际成果的完整URI，填写对应step_id。"
+            "[C编号]仅用于说明背景，不得替代执行证据；没有可验证成果就返回空数组。"
+            "任务派生的profile候选仍受当前项目范围约束，不得写成跨项目通用偏好。"
             "候选不会自动生效，必须由管理员审核。\n"
             f"任务编号：{mission['id']}\n"
             f"原始目标：{mission['objective']}\n"

@@ -1,0 +1,31 @@
+{
+  "verified_at": "2026-11-16T15:06:24.323671+08:00",
+  "before": "03-baseline-full.json",
+  "after": "24-maintained-final.json",
+  "before_counts": {
+    "failed": 9,
+    "passed": 1361,
+    "skipped": 228,
+    "xfailed": 2
+  },
+  "after_counts": {
+    "failed": 9,
+    "passed": 1433,
+    "skipped": 228,
+    "xfailed": 2
+  },
+  "new_failures": [],
+  "resolved_baseline_failures": [],
+  "retained_baseline_failures": [
+    "FAILED tests/test_computer_use_regressions.py::test_invalid_planning_never_saves_fallback[not JSON]",
+    "FAILED tests/test_computer_use_regressions.py::test_invalid_planning_never_saves_fallback[{\"steps\":[]}]",
+    "FAILED tests/test_computer_use_regressions.py::test_invalid_planning_never_saves_fallback[{\"steps\":[{\"title\":\"\\u5ba1\\u6838\",\"evidence_required\":[{\"type\":\"review_report\"}]}]}]",
+    "FAILED tests/test_computer_use_regressions.py::test_invalid_planning_never_saves_fallback[{\"steps\":[{\"title\":\"\\u5ba1\\u6838\",\"output_contract\":{\"artifact_types\":[{\"type\":\"document\"}]}}]}]",
+    "FAILED tests/test_computer_use_regressions.py::test_invalid_planning_never_saves_fallback[{\"steps\":[{\"title\":\"\\u7528\\u6237\\u5ba1\\u6279\"}]}]",
+    "FAILED tests/test_context_router.py::test_admin_can_inspect_and_backfill_vector_memory",
+    "FAILED tests/test_graph_memory_bridge_deploy.py::test_deploy_builds_tests_records_version_and_becomes_noop",
+    "FAILED tests/test_graph_memory_bridge_deploy.py::test_plugin_version_change_invalidates_verified_manifest",
+    "FAILED tests/test_tasks_router_v2.py::TestTasksRouterV2::test_list_tasks_pagination"
+  ],
+  "same_failure_set": true
+}

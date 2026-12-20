@@ -1,0 +1,313 @@
+schema_version: agent-policies.v1
+policy_version: 2026.11.09-pilot.1
+budgets:
+  common: 3000
+  role: 3000
+  project: 4000
+common:
+  path: common.md
+  sha256: d005498928880ef4f75208a17c62f6a896b8652f8d26a87f0e19191ed328db3f
+  constraints:
+    task_state_owner: '3021'
+    permission_source: runtime
+    internal_calls: no_recursive_mission
+    memory_publish: reviewed
+agents:
+  main:
+    workspace: /Users/apple/.openclaw/workspace-main
+    role:
+      path: roles/main.md
+      sha256: 208e2ddef182f051e52ce14fa7486acfb658550b394e7ceb50b2f739fab41211
+    constraints: {}
+    skills:
+    - name: alphastar-conservative-offline
+      path: /Users/apple/.openclaw/skills/alphastar-conservative-offline/SKILL.md
+      sha256: f0138a079f14d6ece402f2a73f6caa91316c4b25456d67c77cd2eac9a58fe651
+    - name: alphastar-contract-policy
+      path: /Users/apple/.openclaw/skills/alphastar-contract-policy/SKILL.md
+      sha256: 5a5808e5b48cf6fef991d6183092f8429a1a73719fa2a5c5255f4aed95b0b94b
+    - name: alphastar-data-curriculum
+      path: /Users/apple/.openclaw/skills/alphastar-data-curriculum/SKILL.md
+      sha256: 75428787244f12f788d9bbcc3157d1e32a115dd931534f30c886085f91e86291
+    - name: alphastar-human-prior
+      path: /Users/apple/.openclaw/skills/alphastar-human-prior/SKILL.md
+      sha256: c411b4d86c796bcd8379c473b95a93aa12673446c8fd8510e26c763448b8cdc8
+    - name: alphastar-pfsp-curriculum
+      path: /Users/apple/.openclaw/skills/alphastar-pfsp-curriculum/SKILL.md
+      sha256: 9014bc8fcf9d70da8e85e0175b5e4c5e5abe6fa45069bb461f255e49768456f2
+    - name: alphastar-robust-evaluation
+      path: /Users/apple/.openclaw/skills/alphastar-robust-evaluation/SKILL.md
+      sha256: 9cdb357db5731504648ee116ef4d580e09dc587f7b5032228b5b2c406c3c09e5
+    - name: alphastar-role-league
+      path: /Users/apple/.openclaw/skills/alphastar-role-league/SKILL.md
+      sha256: 76909d29e0a3083c25f15e94ca530540d4cdc04c0f6a29700715c4e242bb5ccd
+    - name: alphastar-split-off-policy
+      path: /Users/apple/.openclaw/skills/alphastar-split-off-policy/SKILL.md
+      sha256: 5f00c44210f6899841a8264a689c4016718804c77c612f74d9f9b0c45d578f15
+    - name: apple-notes
+      path: /opt/homebrew/lib/node_modules/@qingchencloud/openclaw-zh/skills/apple-notes/SKILL.md
+      sha256: d280e7ffffeb182172da7afad23528ef9f73ee4905ab88ebb124046aa6e6aed7
+    - name: apple-reminders
+      path: /opt/homebrew/lib/node_modules/@qingchencloud/openclaw-zh/skills/apple-reminders/SKILL.md
+      sha256: 08413d063e71c7ad7e4691e81a1063b455b816957ce7898576c2653542e8303d
+    - name: codex-delegate
+      path: /Users/apple/.openclaw/skills/codex-delegate/SKILL.md
+      sha256: 35e6dafb483ff00a029e83538b58649b3de148e30c47d02e6a270d26f038ac5f
+    - name: diagram-maker
+      path: /opt/homebrew/lib/node_modules/@qingchencloud/openclaw-zh/skills/diagram-maker/SKILL.md
+      sha256: 6195e03fcb04a1a68c4af72165e0c85efcd2719af79380d82e42996ea89ad74a
+    - name: feishu-doc
+      path: /Users/apple/.openclaw/npm/projects/openclaw-feishu-dc69f44688__openclaw-generation__g-4d0696a05a9774c8/node_modules/@openclaw/feishu/skills/feishu-doc/SKILL.md
+      sha256: cb9eaa23e166c917c8d764516f5253f773de5bee54422f6771f9f43c5b7b6619
+    - name: feishu-drive
+      path: /Users/apple/.openclaw/npm/projects/openclaw-feishu-dc69f44688__openclaw-generation__g-4d0696a05a9774c8/node_modules/@openclaw/feishu/skills/feishu-drive/SKILL.md
+      sha256: 8df105d7f607f457026da9e8a93e97aa0b356712f628e5f61934be7a8c4ec34c
+    - name: feishu-perm
+      path: /Users/apple/.openclaw/npm/projects/openclaw-feishu-dc69f44688__openclaw-generation__g-4d0696a05a9774c8/node_modules/@openclaw/feishu/skills/feishu-perm/SKILL.md
+      sha256: cac96b74d35fd7f08f2349572cd451c4a35e425d553151afca29b1148162b9bc
+    - name: feishu-wiki
+      path: /Users/apple/.openclaw/npm/projects/openclaw-feishu-dc69f44688__openclaw-generation__g-4d0696a05a9774c8/node_modules/@openclaw/feishu/skills/feishu-wiki/SKILL.md
+      sha256: da26f3d970e23f57d4d3363f5f01052cf03382bd875fd8c93eb4fd8d2a8c2682
+    - name: github
+      path: /opt/homebrew/lib/node_modules/@qingchencloud/openclaw-zh/skills/github/SKILL.md
+      sha256: d0d8619122e59e712661e7ab4a41ef2facfed34f0442ee0666a66d6342722879
+    - name: healthcheck
+      path: /opt/homebrew/lib/node_modules/@qingchencloud/openclaw-zh/skills/healthcheck/SKILL.md
+      sha256: 518ec6e0482cf1c7c7134f7777a8a4ae06b76021859fe69430926063df0c78a0
+    - name: ninja-dispatch
+      path: /Users/apple/.openclaw/skills/ninja-dispatch/SKILL.md
+      sha256: af08f55c56a65e6e977492d93f5b315ad845801c149e8b24f776febd4e236248
+    - name: session-logs
+      path: /opt/homebrew/lib/node_modules/@qingchencloud/openclaw-zh/skills/session-logs/SKILL.md
+      sha256: 8c231c581ff0e0abf890ba53010c20ced96419683dc326f5e590209f6a1978f4
+    - name: skill-creator
+      path: /opt/homebrew/lib/node_modules/@qingchencloud/openclaw-zh/skills/skill-creator/SKILL.md
+      sha256: 3b7b93823a496cedc957fc91bbc8f8be132f2edd095dcaa46cee5394c742f0e4
+    - name: spike
+      path: /opt/homebrew/lib/node_modules/@qingchencloud/openclaw-zh/skills/spike/SKILL.md
+      sha256: 1258cde2d0e5326706536aeeef06d5366fd65e7e1c174c66130b2ac53a4344d1
+    - name: tmux
+      path: /opt/homebrew/lib/node_modules/@qingchencloud/openclaw-zh/skills/tmux/SKILL.md
+      sha256: 98b6b8392ec57e119a3e850363bc03eae3c917adb7c9a90327cf71842d9042f1
+    - name: weather
+      path: /opt/homebrew/lib/node_modules/@qingchencloud/openclaw-zh/skills/weather/SKILL.md
+      sha256: 62ab4821aa873949d1c1091836be1659a42b32caadce4bd145f5505a1ceaeec1
+  optimus:
+    workspace: /Users/apple/.openclaw/workspace/agents/optimus/workspace
+    role:
+      path: roles/optimus.md
+      sha256: 3af4ff47b72809ff24f08daf79ad9248069749ac96895650ee123b1917255820
+    constraints: {}
+    skills:
+    - name: alphastar-conservative-offline
+      path: /Users/apple/.openclaw/skills/alphastar-conservative-offline/SKILL.md
+      sha256: f0138a079f14d6ece402f2a73f6caa91316c4b25456d67c77cd2eac9a58fe651
+    - name: alphastar-contract-policy
+      path: /Users/apple/.openclaw/skills/alphastar-contract-policy/SKILL.md
+      sha256: 5a5808e5b48cf6fef991d6183092f8429a1a73719fa2a5c5255f4aed95b0b94b
+    - name: alphastar-data-curriculum
+      path: /Users/apple/.openclaw/skills/alphastar-data-curriculum/SKILL.md
+      sha256: 75428787244f12f788d9bbcc3157d1e32a115dd931534f30c886085f91e86291
+    - name: alphastar-human-prior
+      path: /Users/apple/.openclaw/skills/alphastar-human-prior/SKILL.md
+      sha256: c411b4d86c796bcd8379c473b95a93aa12673446c8fd8510e26c763448b8cdc8
+    - name: alphastar-pfsp-curriculum
+      path: /Users/apple/.openclaw/skills/alphastar-pfsp-curriculum/SKILL.md
+      sha256: 9014bc8fcf9d70da8e85e0175b5e4c5e5abe6fa45069bb461f255e49768456f2
+    - name: alphastar-robust-evaluation
+      path: /Users/apple/.openclaw/skills/alphastar-robust-evaluation/SKILL.md
+      sha256: 9cdb357db5731504648ee116ef4d580e09dc587f7b5032228b5b2c406c3c09e5
+    - name: alphastar-role-league
+      path: /Users/apple/.openclaw/skills/alphastar-role-league/SKILL.md
+      sha256: 76909d29e0a3083c25f15e94ca530540d4cdc04c0f6a29700715c4e242bb5ccd
+    - name: alphastar-split-off-policy
+      path: /Users/apple/.openclaw/skills/alphastar-split-off-policy/SKILL.md
+      sha256: 5f00c44210f6899841a8264a689c4016718804c77c612f74d9f9b0c45d578f15
+    - name: command-center
+      path: /Users/apple/.openclaw/workspace/agents/optimus/workspace/skills/command-center/SKILL.md
+      sha256: 0b9fdec5aaf0deaf6a27da5f10437f142d798b2e929e75dd4a33e0c40ad4e6f3
+    - name: diagram-maker
+      path: /opt/homebrew/lib/node_modules/@qingchencloud/openclaw-zh/skills/diagram-maker/SKILL.md
+      sha256: 6195e03fcb04a1a68c4af72165e0c85efcd2719af79380d82e42996ea89ad74a
+    - name: feishu-doc
+      path: /Users/apple/.openclaw/npm/projects/openclaw-feishu-dc69f44688__openclaw-generation__g-4d0696a05a9774c8/node_modules/@openclaw/feishu/skills/feishu-doc/SKILL.md
+      sha256: cb9eaa23e166c917c8d764516f5253f773de5bee54422f6771f9f43c5b7b6619
+    - name: feishu-drive
+      path: /Users/apple/.openclaw/npm/projects/openclaw-feishu-dc69f44688__openclaw-generation__g-4d0696a05a9774c8/node_modules/@openclaw/feishu/skills/feishu-drive/SKILL.md
+      sha256: 8df105d7f607f457026da9e8a93e97aa0b356712f628e5f61934be7a8c4ec34c
+    - name: feishu-wiki
+      path: /Users/apple/.openclaw/npm/projects/openclaw-feishu-dc69f44688__openclaw-generation__g-4d0696a05a9774c8/node_modules/@openclaw/feishu/skills/feishu-wiki/SKILL.md
+      sha256: da26f3d970e23f57d4d3363f5f01052cf03382bd875fd8c93eb4fd8d2a8c2682
+    - name: gh-issues
+      path: /opt/homebrew/lib/node_modules/@qingchencloud/openclaw-zh/skills/gh-issues/SKILL.md
+      sha256: e7a64973e186211725e18a45d076803abc07915e348fd94691e7acaea367d54a
+    - name: github
+      path: /opt/homebrew/lib/node_modules/@qingchencloud/openclaw-zh/skills/github/SKILL.md
+      sha256: d0d8619122e59e712661e7ab4a41ef2facfed34f0442ee0666a66d6342722879
+    - name: healthcheck
+      path: /opt/homebrew/lib/node_modules/@qingchencloud/openclaw-zh/skills/healthcheck/SKILL.md
+      sha256: 518ec6e0482cf1c7c7134f7777a8a4ae06b76021859fe69430926063df0c78a0
+    - name: memory-context
+      path: /Users/apple/.openclaw/workspace/agents/optimus/workspace/skills/memory-context/SKILL.md
+      sha256: d615fe74231935b9af8e8cb93a4a7a652fffba14935159b929911c0e07b307ed
+    - name: ninja-dispatch
+      path: /Users/apple/.openclaw/skills/ninja-dispatch/SKILL.md
+      sha256: af08f55c56a65e6e977492d93f5b315ad845801c149e8b24f776febd4e236248
+    - name: node-connect
+      path: /opt/homebrew/lib/node_modules/@qingchencloud/openclaw-zh/skills/node-connect/SKILL.md
+      sha256: f5cb8259f13bb963f10c920fcc794b4a764b5179e113f602d9cd6ff7bb674c48
+    - name: session-logs
+      path: /opt/homebrew/lib/node_modules/@qingchencloud/openclaw-zh/skills/session-logs/SKILL.md
+      sha256: 8c231c581ff0e0abf890ba53010c20ced96419683dc326f5e590209f6a1978f4
+    - name: skill-creator
+      path: /opt/homebrew/lib/node_modules/@qingchencloud/openclaw-zh/skills/skill-creator/SKILL.md
+      sha256: 3b7b93823a496cedc957fc91bbc8f8be132f2edd095dcaa46cee5394c742f0e4
+    - name: spike
+      path: /opt/homebrew/lib/node_modules/@qingchencloud/openclaw-zh/skills/spike/SKILL.md
+      sha256: 1258cde2d0e5326706536aeeef06d5366fd65e7e1c174c66130b2ac53a4344d1
+    - name: taskflow
+      path: /opt/homebrew/lib/node_modules/@qingchencloud/openclaw-zh/skills/taskflow/SKILL.md
+      sha256: d650e8f027b8d9d5a6f3ca6f724319736be9930a30c977885e57b1db798f16d1
+    - name: tmux
+      path: /opt/homebrew/lib/node_modules/@qingchencloud/openclaw-zh/skills/tmux/SKILL.md
+      sha256: 98b6b8392ec57e119a3e850363bc03eae3c917adb7c9a90327cf71842d9042f1
+  ironhide:
+    workspace: /Users/apple/.openclaw/workspace/agents/ironhide/workspace
+    role:
+      path: roles/ironhide.md
+      sha256: cfeb0a9559c5811e2fffff2bd59eb09903c4e513e35b0cf60a28191b793ff8f5
+    constraints: {}
+    skills:
+    - name: alphastar-conservative-offline
+      path: /Users/apple/.openclaw/skills/alphastar-conservative-offline/SKILL.md
+      sha256: f0138a079f14d6ece402f2a73f6caa91316c4b25456d67c77cd2eac9a58fe651
+    - name: alphastar-contract-policy
+      path: /Users/apple/.openclaw/skills/alphastar-contract-policy/SKILL.md
+      sha256: 5a5808e5b48cf6fef991d6183092f8429a1a73719fa2a5c5255f4aed95b0b94b
+    - name: alphastar-data-curriculum
+      path: /Users/apple/.openclaw/skills/alphastar-data-curriculum/SKILL.md
+      sha256: 75428787244f12f788d9bbcc3157d1e32a115dd931534f30c886085f91e86291
+    - name: alphastar-human-prior
+      path: /Users/apple/.openclaw/skills/alphastar-human-prior/SKILL.md
+      sha256: c411b4d86c796bcd8379c473b95a93aa12673446c8fd8510e26c763448b8cdc8
+    - name: alphastar-pfsp-curriculum
+      path: /Users/apple/.openclaw/skills/alphastar-pfsp-curriculum/SKILL.md
+      sha256: 9014bc8fcf9d70da8e85e0175b5e4c5e5abe6fa45069bb461f255e49768456f2
+    - name: alphastar-robust-evaluation
+      path: /Users/apple/.openclaw/skills/alphastar-robust-evaluation/SKILL.md
+      sha256: 9cdb357db5731504648ee116ef4d580e09dc587f7b5032228b5b2c406c3c09e5
+    - name: alphastar-role-league
+      path: /Users/apple/.openclaw/skills/alphastar-role-league/SKILL.md
+      sha256: 76909d29e0a3083c25f15e94ca530540d4cdc04c0f6a29700715c4e242bb5ccd
+    - name: alphastar-split-off-policy
+      path: /Users/apple/.openclaw/skills/alphastar-split-off-policy/SKILL.md
+      sha256: 5f00c44210f6899841a8264a689c4016718804c77c612f74d9f9b0c45d578f15
+    - name: codex-delegate
+      path: /Users/apple/.openclaw/workspace/agents/ironhide/workspace/skills/codex-delegate/SKILL.md
+      sha256: 35e6dafb483ff00a029e83538b58649b3de148e30c47d02e6a270d26f038ac5f
+    - name: diagram-maker
+      path: /opt/homebrew/lib/node_modules/@qingchencloud/openclaw-zh/skills/diagram-maker/SKILL.md
+      sha256: 6195e03fcb04a1a68c4af72165e0c85efcd2719af79380d82e42996ea89ad74a
+    - name: feishu-doc
+      path: /Users/apple/.openclaw/npm/projects/openclaw-feishu-dc69f44688__openclaw-generation__g-4d0696a05a9774c8/node_modules/@openclaw/feishu/skills/feishu-doc/SKILL.md
+      sha256: cb9eaa23e166c917c8d764516f5253f773de5bee54422f6771f9f43c5b7b6619
+    - name: feishu-drive
+      path: /Users/apple/.openclaw/npm/projects/openclaw-feishu-dc69f44688__openclaw-generation__g-4d0696a05a9774c8/node_modules/@openclaw/feishu/skills/feishu-drive/SKILL.md
+      sha256: 8df105d7f607f457026da9e8a93e97aa0b356712f628e5f61934be7a8c4ec34c
+    - name: github
+      path: /opt/homebrew/lib/node_modules/@qingchencloud/openclaw-zh/skills/github/SKILL.md
+      sha256: d0d8619122e59e712661e7ab4a41ef2facfed34f0442ee0666a66d6342722879
+    - name: healthcheck
+      path: /opt/homebrew/lib/node_modules/@qingchencloud/openclaw-zh/skills/healthcheck/SKILL.md
+      sha256: 518ec6e0482cf1c7c7134f7777a8a4ae06b76021859fe69430926063df0c78a0
+    - name: ninja-dispatch
+      path: /Users/apple/.openclaw/skills/ninja-dispatch/SKILL.md
+      sha256: af08f55c56a65e6e977492d93f5b315ad845801c149e8b24f776febd4e236248
+    - name: node-connect
+      path: /opt/homebrew/lib/node_modules/@qingchencloud/openclaw-zh/skills/node-connect/SKILL.md
+      sha256: f5cb8259f13bb963f10c920fcc794b4a764b5179e113f602d9cd6ff7bb674c48
+    - name: node-inspect-debugger
+      path: /opt/homebrew/lib/node_modules/@qingchencloud/openclaw-zh/skills/node-inspect-debugger/SKILL.md
+      sha256: 50d2f6828eaf4bbf7ccbaec5af928f9af978e93b7c679b0f3c8afe2a80ab7d52
+    - name: python-debugpy
+      path: /opt/homebrew/lib/node_modules/@qingchencloud/openclaw-zh/skills/python-debugpy/SKILL.md
+      sha256: bfb1891204b6726016f527044fa09ac656dd52b12d2b0e86e91c89424170aeb8
+    - name: session-logs
+      path: /opt/homebrew/lib/node_modules/@qingchencloud/openclaw-zh/skills/session-logs/SKILL.md
+      sha256: 8c231c581ff0e0abf890ba53010c20ced96419683dc326f5e590209f6a1978f4
+    - name: skill-creator
+      path: /opt/homebrew/lib/node_modules/@qingchencloud/openclaw-zh/skills/skill-creator/SKILL.md
+      sha256: 3b7b93823a496cedc957fc91bbc8f8be132f2edd095dcaa46cee5394c742f0e4
+    - name: spike
+      path: /opt/homebrew/lib/node_modules/@qingchencloud/openclaw-zh/skills/spike/SKILL.md
+      sha256: 1258cde2d0e5326706536aeeef06d5366fd65e7e1c174c66130b2ac53a4344d1
+    - name: tmux
+      path: /opt/homebrew/lib/node_modules/@qingchencloud/openclaw-zh/skills/tmux/SKILL.md
+      sha256: 98b6b8392ec57e119a3e850363bc03eae3c917adb7c9a90327cf71842d9042f1
+  inspector:
+    workspace: /Users/apple/.openclaw/workspace/agents/inspector/workspace
+    role:
+      path: roles/inspector.md
+      sha256: ebf01da1f091d1dd1e88adefc1b5bf6e4541517c5196728f253c1de2af860a6b
+    constraints: {}
+    skills:
+    - name: alphastar-conservative-offline
+      path: /Users/apple/.openclaw/skills/alphastar-conservative-offline/SKILL.md
+      sha256: f0138a079f14d6ece402f2a73f6caa91316c4b25456d67c77cd2eac9a58fe651
+    - name: alphastar-contract-policy
+      path: /Users/apple/.openclaw/skills/alphastar-contract-policy/SKILL.md
+      sha256: 5a5808e5b48cf6fef991d6183092f8429a1a73719fa2a5c5255f4aed95b0b94b
+    - name: alphastar-data-curriculum
+      path: /Users/apple/.openclaw/skills/alphastar-data-curriculum/SKILL.md
+      sha256: 75428787244f12f788d9bbcc3157d1e32a115dd931534f30c886085f91e86291
+    - name: alphastar-human-prior
+      path: /Users/apple/.openclaw/skills/alphastar-human-prior/SKILL.md
+      sha256: c411b4d86c796bcd8379c473b95a93aa12673446c8fd8510e26c763448b8cdc8
+    - name: alphastar-pfsp-curriculum
+      path: /Users/apple/.openclaw/skills/alphastar-pfsp-curriculum/SKILL.md
+      sha256: 9014bc8fcf9d70da8e85e0175b5e4c5e5abe6fa45069bb461f255e49768456f2
+    - name: alphastar-robust-evaluation
+      path: /Users/apple/.openclaw/skills/alphastar-robust-evaluation/SKILL.md
+      sha256: 9cdb357db5731504648ee116ef4d580e09dc587f7b5032228b5b2c406c3c09e5
+    - name: alphastar-role-league
+      path: /Users/apple/.openclaw/skills/alphastar-role-league/SKILL.md
+      sha256: 76909d29e0a3083c25f15e94ca530540d4cdc04c0f6a29700715c4e242bb5ccd
+    - name: alphastar-split-off-policy
+      path: /Users/apple/.openclaw/skills/alphastar-split-off-policy/SKILL.md
+      sha256: 5f00c44210f6899841a8264a689c4016718804c77c612f74d9f9b0c45d578f15
+    - name: diagram-maker
+      path: /opt/homebrew/lib/node_modules/@qingchencloud/openclaw-zh/skills/diagram-maker/SKILL.md
+      sha256: 6195e03fcb04a1a68c4af72165e0c85efcd2719af79380d82e42996ea89ad74a
+    - name: feishu-doc
+      path: /Users/apple/.openclaw/npm/projects/openclaw-feishu-dc69f44688__openclaw-generation__g-4d0696a05a9774c8/node_modules/@openclaw/feishu/skills/feishu-doc/SKILL.md
+      sha256: cb9eaa23e166c917c8d764516f5253f773de5bee54422f6771f9f43c5b7b6619
+    - name: feishu-drive
+      path: /Users/apple/.openclaw/npm/projects/openclaw-feishu-dc69f44688__openclaw-generation__g-4d0696a05a9774c8/node_modules/@openclaw/feishu/skills/feishu-drive/SKILL.md
+      sha256: 8df105d7f607f457026da9e8a93e97aa0b356712f628e5f61934be7a8c4ec34c
+    - name: finance-reviewer
+      path: /Users/apple/.openclaw/workspace/agents/inspector/workspace/skills/finance-reviewer/SKILL.md
+      sha256: d030d54e65ebb7e7bf63f677cceba4c059c7a1fd8faf94e1b62b789c03075740
+    - name: gh-issues
+      path: /opt/homebrew/lib/node_modules/@qingchencloud/openclaw-zh/skills/gh-issues/SKILL.md
+      sha256: e7a64973e186211725e18a45d076803abc07915e348fd94691e7acaea367d54a
+    - name: github
+      path: /opt/homebrew/lib/node_modules/@qingchencloud/openclaw-zh/skills/github/SKILL.md
+      sha256: d0d8619122e59e712661e7ab4a41ef2facfed34f0442ee0666a66d6342722879
+    - name: healthcheck
+      path: /opt/homebrew/lib/node_modules/@qingchencloud/openclaw-zh/skills/healthcheck/SKILL.md
+      sha256: 518ec6e0482cf1c7c7134f7777a8a4ae06b76021859fe69430926063df0c78a0
+    - name: ninja-dispatch
+      path: /Users/apple/.openclaw/skills/ninja-dispatch/SKILL.md
+      sha256: af08f55c56a65e6e977492d93f5b315ad845801c149e8b24f776febd4e236248
+    - name: session-logs
+      path: /opt/homebrew/lib/node_modules/@qingchencloud/openclaw-zh/skills/session-logs/SKILL.md
+      sha256: 8c231c581ff0e0abf890ba53010c20ced96419683dc326f5e590209f6a1978f4
+    - name: skill-creator
+      path: /opt/homebrew/lib/node_modules/@qingchencloud/openclaw-zh/skills/skill-creator/SKILL.md
+      sha256: 3b7b93823a496cedc957fc91bbc8f8be132f2edd095dcaa46cee5394c742f0e4
+    - name: spike
+      path: /opt/homebrew/lib/node_modules/@qingchencloud/openclaw-zh/skills/spike/SKILL.md
+      sha256: 1258cde2d0e5326706536aeeef06d5366fd65e7e1c174c66130b2ac53a4344d1
+    - name: tmux
+      path: /opt/homebrew/lib/node_modules/@qingchencloud/openclaw-zh/skills/tmux/SKILL.md
+      sha256: 98b6b8392ec57e119a3e850363bc03eae3c917adb7c9a90327cf71842d9042f1

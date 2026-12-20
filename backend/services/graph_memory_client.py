@@ -326,7 +326,7 @@ class GraphMemoryClient:
                 or not source_ref
                 or not content
                 or owner_user_id != scope["user_id"]
-                or (visibility == "project" and item_project_id != scope["project_id"])
+                or (item_project_id and item_project_id != scope["project_id"])
                 or GraphMemoryClient._expired(valid_until)
             ):
                 continue

@@ -1,3 +1,5 @@
+import pytest
+
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -780,6 +782,7 @@ def test_finance_agent_extraction_and_independent_review_endpoints(tmp_path, mon
     assert reviewed.json()["review"]["reviewer_agent_id"] == "inspector"
 
 
+@pytest.mark.usefixtures("synthetic_mission_source")
 def test_memory_candidate_review_requires_admin_and_publishes_fact(tmp_path, monkeypatch):
     client, service, context_service, memory_service = _client(tmp_path, monkeypatch)
     mission = service.create_mission(
