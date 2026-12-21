@@ -36,9 +36,16 @@ else:
 WINDOW=20
 ACTIONS=("optimize","retire","dismiss")
 FOCUS={"missing_proof":"完成但有步骤缺证的任务占比", "unbound":"证据未匹配当前批次的任务占比", "failure_chain":"失败后仍有待处理步骤的任务占比",
+       "video/general":"参考指标 · 核验通过任务占比",
+       "video/followup":"参考指标 · 受阻任务占比", "video/weekly":"参考指标 · 核验通过任务占比",
+       "video/review":"参考指标 · 重试任务占比", "video/milestone":"参考指标 · 已完成且有步骤缺证的任务占全部样本比例",
        "compensation":"补偿未完成率", "gate_block":"验收阻断率","retry":"发生重试的任务比例",
        "independent_check":"多角色强制核验通过占比"}
 CHECKS={
+    "video/followup":"逐项列出当前阶段、责任角色、下一步和复查时间。先列受阻项，写明解除条件和复查依据。未知项标待核实，不自行派工。",
+    "video/weekly":"按周初计划逐项关联本周验收回执，列出计划内通过数及分母。新增、缺证和跨周验收分列。无计划基线时不算达成率。",
+    "video/review":"复盘时为每个未解决问题记录原因、改进动作、复验条件和复查时间。下次引用原问题及复验结果，缺证则继续跟踪。",
+    "video/milestone":"里程碑并列原计划日、变更记录和实际验收日。偏差列出影响的后续节点，缺少同版验收回执时保留待验收。",
     "missing_proof":"开始前列出每步的验收项和取证方式，完成后逐项附上对应证据。缺证时标明缺失项、补验人和补验时间。",
     "unbound":"每次执行生成一张交付清单，逐项记录产物编号、版本、内容摘要值和执行批次。验收前按编号核对证据与清单，不一致时重新取证。",
     "failure_chain":"计划中逐步列出直接前置条件。失败时列出受影响的步骤、可独立继续的步骤和恢复所需的复验证据，复验通过后再恢复依赖项。",
@@ -71,6 +78,14 @@ def _source(r):
 
 
 def _target(pattern, r):
+    if pattern=="video/followup":
+        return r["verdict"]=="blocked"
+    if pattern in ("video/weekly","video/general"):
+        return r["verdict"]=="verified"
+    if pattern=="video/review":
+        return any((s["attempt"] or 0)>1 for s in r["steps"])
+    if pattern=="video/milestone":
+        return "missing_proof" in rules._signals(r)
     if pattern.startswith("pair/"):
         return tuple(pattern.split("/")[1:]) in rules._pairs(r)
     return pattern in rules._signals(r)
@@ -91,6 +106,9 @@ def metrics(group,pattern):
 
 def _proposal(body):
     pattern=body["pattern"]
+    if pattern=="video/general":
+        detail="执行前注明适用条件，交付时逐项记录本条的复核结果和例外依据。"
+        return "" if detail in body["content"] or len(body["content"]+detail)>120 else body["content"]+detail
     first=CHECKS.get(pattern)
     if not first and pattern.startswith("pair/"):
         _,product,proof=pattern.split("/")
@@ -184,7 +202,7 @@ def _build(db,body,records):
     start,revision,prior=_history(db,rid)
     before,after,excluded=_cohorts(db,body,records,start,revision,prior)
     pattern=body["pattern"]
-    positive=pattern.startswith("pair/") or pattern=="independent_check"
+    positive=pattern.startswith("pair/") or pattern in ("independent_check","video/weekly","video/general")
     pre,post=metrics(before,pattern),metrics(after,pattern)
     focus=FOCUS.get(pattern,"同批次产物与证据配对通过占比")+("（越高越好）" if positive else "（越低越好）")
     proposed=""
@@ -202,6 +220,8 @@ def _build(db,body,records):
                     AND mode=? AND id=?""",(rules.OWNER,body["project_id"],body["mission_type"],new_id(body,proposed))).fetchone():
                 proposed=""
                 recommendation,reason="observe","已尝试过同样的调整，继续收集结果，暂不重复提出。"
+    if pattern.startswith("video/"):
+        reason+=" 参考指标来自同项目同类任务回执，不能证明因果。请结合视频提案的验证方法复核。"
     report=dict(status=status,started_at=start,started_revision=revision,ended_at="",before=pre,after=post,excluded=excluded,
                 recommendation=recommendation,reason=reason,proposed_content=proposed,prior_id=prior,
                 successor_id="",change="由上一版规则优化而来，前期仅统计采用上一版的任务。" if prior else "",focus=focus)
@@ -300,6 +320,9 @@ def decide(db,source,row,body,action,token,revision):
         post=report["after"]
         replacement={**body,"id":successor,"content":report["proposed_content"],
                      "reason":report["reason"],"count":post["n"],"total":post["n"],"sources":post["sources"]}
+        if body.get("video"):
+            # Keep the source clip separate. The decision stores the observed cohort in full.
+            replacement.update(sources=[], count=0, total=0)
         db.execute("""INSERT INTO rule_candidates(id,owner,project,mode,state,created_at,token,body)
                       VALUES(?,?,?,?,'pending',?,?,?)""",(successor,rules.OWNER,row["project"],row["mode"],
                                                          now,rules._hash(replacement),rules._pack(replacement)))

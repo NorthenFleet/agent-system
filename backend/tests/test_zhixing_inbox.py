@@ -24,7 +24,8 @@ def _get(client):
     data = response.json()
     assert set(data) == {"items", "warnings"}
     for item in data["items"]:
-        assert set(item) == FIELDS and all(isinstance(v, str) and v for v in item.values())
+        fields = FIELDS | {"origin"} if item["kind"] == "candidate" and item.get("origin") == "video" else FIELDS
+        assert set(item) == fields and all(isinstance(v, str) and v for v in item.values())
         assert re.fullmatch("[0-9a-f]{64}", item["key"])
     return data
 

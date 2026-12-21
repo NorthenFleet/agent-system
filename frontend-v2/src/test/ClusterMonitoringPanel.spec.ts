@@ -316,4 +316,67 @@ describe('ClusterMonitoringPanel', () => {
     expect(wrapper.find('[data-testid="execution-preparation"]').exists()).toBe(false)
     expect(wrapper.text()).toContain('apple-mac-mini')
   })
+
+  it('只读试点仅引导到指挥中心申请，连接中断后撤下申请提示', async () => {
+    const compute = node({ node_id: 'worker-1', hostname: 'linux-one', role: 'compute' })
+    clusterApi.getClusterMonitoring.mockResolvedValueOnce({
+      ...snapshot([node(), compute]),
+      execution: {
+        ...execution(), mode: 'readonly_pilot', enabled: true, blockers: [],
+        nodes: [
+          { node_id: 'mac-mini-01', ready: false, blockers: ['remote_node_required'] },
+          { node_id: 'worker-1', ready: true, blockers: [] }
+        ]
+      }
+    })
+    const wrapper = await mountPanel()
+    const panel = wrapper.get('[data-testid="execution-preparation"]')
+    const rows = panel.findAll('.execution-node-row')
+    expect(rows[0].text()).toContain('仅支持远端节点')
+    expect(rows[1].text()).toContain('可申请')
+    expect(panel.get('a[href="/command-center"]').text()).toContain('指挥中心')
+    expect(panel.text()).not.toContain('未启用')
+    expect(panel.text()).not.toContain('全局阻塞项')
+    expect(panel.findAll('button, form')).toHaveLength(0)
+    clusterApi.getClusterMonitoring.mockRejectedValueOnce(new Error('offline'))
+    await (wrapper.vm as unknown as { refresh: () => Promise<void> }).refresh()
+    await flushPromises()
+    expect(panel.find('a').exists()).toBe(false)
+    expect(panel.text()).not.toContain('可申请')
+    expect(panel.text()).toContain('快照陈旧')
+  })
+
+  it('全局和节点阻塞项均翻译，异常文本不外露，阻塞覆盖 ready', async () => {
+    clusterApi.getClusterMonitoring.mockResolvedValue({
+      ...snapshot([node()]),
+      execution: {
+        ...execution(), mode: 'readonly_pilot', enabled: true, blockers: ['administrator_required'],
+        nodes: [{ node_id: 'mac-mini-01', ready: true, blockers: ['host_trust_mismatch', 'raw error details'] }]
+      }
+    })
+    const panel = (await mountPanel()).get('[data-testid="execution-preparation"]')
+    expect(panel.text()).toContain('管理员')
+    expect(panel.text()).toContain('主机信任记录与地址不符')
+    expect(panel.text()).not.toContain('raw error details')
+    expect(panel.find('a').exists()).toBe(false)
+  })
+
+  it.each([
+    ['preparation_only', true, 'fresh', true],
+    ['readonly_pilot', false, 'fresh', true],
+    ['readonly_pilot', true, 'stale', true],
+    ['readonly_pilot', true, 'fresh', false]
+  ] as const)('未同时满足模式、开关、新鲜度和节点条件时不引导申请 %s %s %s %s',
+    async (mode, enabled, discovery, ready) => {
+      clusterApi.getClusterMonitoring.mockResolvedValue({
+        ...snapshot([node()], discovery),
+        execution: {
+          ...execution(), mode, enabled, blockers: [],
+          nodes: [{ node_id: 'mac-mini-01', ready, blockers: [] }]
+        }
+      })
+      const panel = (await mountPanel()).get('[data-testid="execution-preparation"]')
+      expect(panel.find('a').exists()).toBe(false)
+      expect(panel.text()).not.toContain('可申请')
+    })
 })

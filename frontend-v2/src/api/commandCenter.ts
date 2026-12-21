@@ -173,6 +173,8 @@ export interface CommandCenterShadowDecision {
 export interface CommandCenterStep {
   id: string
   mission_id: string
+  plan_version?: number
+  input?: { cluster_operation?: { request_id: string; operation: string; node_id: string; tailscale_id: string } }
   order_index: number
   phase?: string
   title: string
@@ -274,7 +276,39 @@ export interface CommandCenterCapabilityCatalog {
   }>
 }
 
+export interface RemoteExecution {
+  request_id: string
+  node_id: string
+  operation: 'host.info'
+  step_id: string
+  plan_version: number
+  attempt: number
+  run_id: string
+  status: string
+  label: string
+  remote_outcome: string
+  stop_status: string
+  updated_at: string
+  sequence: number
+  summary: string
+  events: Array<{ sequence: number; label: string; at: string }>
+}
+
+export interface RemoteNode {
+  node_id: string
+  tailscale_id: string
+  eligible: boolean
+  blockers: string[]
+}
+
+export interface RemoteExecutionAccess {
+  enabled: boolean
+  blockers: string[]
+  nodes: RemoteNode[]
+}
+
 export interface CommandCenterMission {
+  remote_executions?: RemoteExecution[]
   advisor_reviews?: Array<{ checkpoint: string; status: string; verdict?: string; suggested_action?: string; findings?: Array<{ message: string; evidence_refs: string[] }> }>
   id: string
   title: string
@@ -351,7 +385,19 @@ export interface CommandCenterLinkedTask {
   updated_at?: string
 }
 
+export interface CommandCenterStepsSummary {
+  total: number
+  completed: number
+  running: number
+  failed: number
+  pending: number
+  waiting_dependency: number
+  waiting_approval: number
+  cancelled: number
+}
+
 export interface CommandCenterWorkbenchItem {
+  remote_executions?: RemoteExecution[]
   mission_id: string
   mission_title: string
   mission_status: string
@@ -362,14 +408,9 @@ export interface CommandCenterWorkbenchItem {
   approval_status: string
   current_agent_id: string
   current_agent_name: string
-  active_step?: CommandCenterStep
-  steps_summary: {
-    total: number
-    completed: number
-    running: number
-    failed: number
-    pending: number
-  }
+  active_step?: CommandCenterStep | null
+  steps_summary: CommandCenterStepsSummary
+  execution_label?: string
   linked_tasks: CommandCenterLinkedTask[]
   progress: number
   updated_at?: string
@@ -475,6 +516,9 @@ export interface CommandCenterSpaceNode {
   y: number
   status: string
   progress: number
+  steps_summary?: CommandCenterStepsSummary
+  execution_label?: string
+  waiting_reason?: string
   current_task?: string
   active_mission_count: number
   is_commander: boolean
@@ -499,7 +543,9 @@ export interface CommandCenterAgentSpace {
     title?: string
     status?: string
     progress: number
-    active_step?: CommandCenterStep
+    active_step?: CommandCenterStep | null
+    steps_summary?: CommandCenterStepsSummary
+    execution_label?: string
   }
   nodes: CommandCenterSpaceNode[]
   edges: CommandCenterSpaceEdge[]
@@ -586,6 +632,34 @@ export function getCommandCenterProductionHealth() {
   return apiClient
     .get<CommandCenterProductionHealth>('/api/v3/command-center/production-health')
     .then(response => response.data)
+}
+
+export async function getRemoteExecutionAccess() {
+  // An optional capability check may deny just this feature. Do not trigger
+  // the global session reset or repeated permission toasts on each poll.
+  const response = await apiClient.get<RemoteExecutionAccess>('/api/v3/command-center/remote-execution', {
+    suppressErrorToast: true,
+    validateStatus: status => status === 200 || status === 401 || status === 403
+  })
+  if (response.status !== 200) throw new Error('remote_access_unavailable')
+  return response.data
+}
+
+export function planRemoteExecution(payload: { request_id: string; node_id: string; tailscale_id: string }) {
+  return apiClient
+    .post<CommandCenterMission>('/api/v3/command-center/remote-execution/plan', payload, { suppressErrorToast: true })
+    .then(response => response.data)
+}
+
+type RemoteStepIntent =
+  | { approval_id?: never; contract_hash?: never }
+  | { approval_id: string; contract_hash: string }
+
+export function executeRemoteStep(missionId: string, stepId: string, intent: RemoteStepIntent) {
+  return apiClient.post<CommandCenterMission>(
+    `/api/v3/command-center/missions/${encodeURIComponent(missionId)}/steps/${encodeURIComponent(stepId)}/remote-execute`,
+    intent, { suppressErrorToast: true }
+  ).then(response => response.data)
 }
 
 export function listCommandCenterTaskWorkbench(params: {

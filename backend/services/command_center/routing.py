@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from contextlib import nullcontext
 import re
 import sqlite3
 import uuid
@@ -12,6 +13,7 @@ from typing import Any, Optional
 from unified_data_manager import unified_data_manager
 from services.zhixing_guidance import bind_guidance, guidance_catalog
 from services.zhixing_receipts import project_feedback, project_rules
+from services.command_center.progress import execution_progress
 from services.command_center.common import (
     APPROVE_PATTERN,
     CANCEL_PATTERN,
@@ -324,27 +326,8 @@ class InboundRoutingMixin:
             if project_id and task.get("project_id") == project_id and task.get("source") in {"project-dev", "project-doc"}
         ]
         linked_tasks = command_tasks or project_tasks[:8]
-        steps = list(mission.get("steps") or [])
-        active_step = next(
-            (step for step in steps if step.get("status") in {"running", "ready", "draft", "failed"}),
-            steps[-1] if steps else None,
-        )
-        current_agent_id = str((active_step or {}).get("agent_id") or "optimus")
-        completed_steps = sum(1 for step in steps if step.get("status") == "completed")
-        running_steps = sum(1 for step in steps if step.get("status") == "running")
-        if mission.get("status") == "completed":
-            progress = 100
-        elif steps:
-            progress = max(0, min(99, round((completed_steps + running_steps * 0.5) / len(steps) * 100)))
-        else:
-            progress = {"received": 5, "planning": 12, "awaiting_approval": 25, "dispatching": 35}.get(str(mission.get("status") or ""), 0)
-        waiting_reason = ""
-        if mission.get("status") == "awaiting_approval":
-            waiting_reason = "等待您审批擎天柱生成的执行计划"
-        elif mission.get("status") == "waiting_feedback":
-            waiting_reason = mission.get("last_error") or "等待用户补充反馈后继续推进"
-        elif mission.get("status") == "failed":
-            waiting_reason = mission.get("last_error") or "任务执行失败，需要处理"
+        view = execution_progress(mission)
+        current_agent_id = str((view["active_step"] or {}).get("agent_id") or "optimus")
         return {
             "mission_id": mission_id,
             "mission_title": mission.get("title") or mission_id,
@@ -356,18 +339,10 @@ class InboundRoutingMixin:
             "approval_status": mission.get("approval_status") or "",
             "current_agent_id": current_agent_id,
             "current_agent_name": self._agent_name(current_agent_id),
-            "active_step": active_step,
-            "steps_summary": {
-                "total": len(steps),
-                "completed": completed_steps,
-                "running": running_steps,
-                "failed": sum(1 for step in steps if step.get("status") == "failed"),
-                "pending": sum(1 for step in steps if step.get("status") in {"draft", "ready"}),
-            },
+            **view,
             "linked_tasks": linked_tasks,
-            "progress": progress,
+            "remote_executions": mission.get("remote_executions", []),
             "updated_at": mission.get("updated_at"),
-            "waiting_reason": waiting_reason,
         }
 
     def list_task_workbench(
@@ -468,17 +443,6 @@ class InboundRoutingMixin:
             return "assigned"
         return "idle"
 
-    @staticmethod
-    def _space_progress_from_step(status: str) -> int:
-        return {
-            "completed": 100,
-            "running": 55,
-            "ready": 20,
-            "draft": 10,
-            "failed": 70,
-            "cancelled": 0,
-        }.get(status, 0)
-
     def agent_space(
         self,
         *,
@@ -541,83 +505,65 @@ class InboundRoutingMixin:
             })
 
         steps = selected_mission.get("steps") or []
-        steps_by_agent: dict[str, list[dict[str, Any]]] = {}
-        steps_by_id: dict[str, dict[str, Any]] = {}
-        for step in steps:
-            if not isinstance(step, dict):
-                continue
-            steps_by_id[str(step.get("id") or "")] = step
-            steps_by_agent.setdefault(str(step.get("agent_id") or "optimus"), []).append(step)
-
-        active_agent_ids = {
-            str(step.get("agent_id") or "")
-            for step in steps
-            if isinstance(step, dict) and step.get("status") in {"running", "ready", "draft", "failed"}
-        }
-        active_agent_ids.discard("")
+        steps_by_id = {s["id"]: s for s in steps}
         active_mission_counts: dict[str, int] = {}
-        active_items_by_agent: dict[str, list[dict[str, Any]]] = {}
+        other_work: dict[str, dict[str, Any]] = {}
         for item in items:
-            if item.get("mission_status") in terminal:
-                continue
-            agent_id = str(item.get("current_agent_id") or "optimus")
-            active_mission_counts[agent_id] = active_mission_counts.get(agent_id, 0) + 1
-            active_items_by_agent.setdefault(agent_id, []).append(item)
+            if item.get("mission_status") not in terminal:
+                agent_id = str(item.get("current_agent_id") or "optimus")
+                active_mission_counts[agent_id] = active_mission_counts.get(agent_id, 0) + 1
+                if item.get("mission_id") != selected_mission_id:
+                    other_work.setdefault(agent_id, item)
 
+        # Other work is visible as activity, never as progress on the selected plan.
+        overall = execution_progress(selected_mission)
+        phase = selected_mission.get("status")
         nodes = []
         for node in visible_agents:
             agent_id = node["agent_id"]
-            agent_steps = steps_by_agent.get(agent_id, [])
-            current_step = next(
-                (step for step in agent_steps if step.get("status") in {"running", "failed", "ready", "draft"}),
-                agent_steps[-1] if agent_steps else None,
-            )
-            status = "coordinating" if agent_id == "optimus" and selected_mission else "idle"
-            progress = 0
-            current_task = ""
-            if current_step:
-                status = self._space_status_from_step(str(current_step.get("status") or ""))
-                progress = self._space_progress_from_step(str(current_step.get("status") or ""))
-                current_task = str(current_step.get("title") or "")
-            elif active_mission_counts.get(agent_id):
-                agent_items = active_items_by_agent[agent_id]
-                if any(item.get("mission_status") in {"running", "planning", "evaluating"} for item in agent_items):
-                    status = "working"
-                    progress = 35
-                elif any(item.get("mission_status") == "waiting_feedback" for item in agent_items):
+            commander = agent_id == "optimus"
+            view = overall if commander else execution_progress(selected_mission, agent_id=agent_id)
+            current = view["active_step"] or {}
+            counts = view["steps_summary"]
+            status = "idle"
+            if selected_mission and (commander or counts["total"]):
+                if phase == "cancelled":
+                    status = "idle"
+                elif phase == "failed":
+                    status = "blocked"
+                elif phase == "completed" or (not commander and counts["completed"] == counts["total"]):
+                    status = "completed"
+                elif phase == "waiting_feedback" or (counts["unverified"] and not counts["running"]):
+                    status = "blocked"
+                elif commander:
+                    status = "assigned" if phase in {"received", "awaiting_approval"} else "coordinating"
+                elif not counts["running"] and (counts["failed"] or counts["waiting_approval"]):
                     status = "blocked"
                 else:
-                    status = "assigned"
-            if current_step and selected_mission.get("status") == "waiting_feedback":
-                status = "blocked"
-            if agent_id in active_agent_ids and status == "idle":
-                status = "assigned"
-            if selected_item and agent_id == "optimus":
-                mission_status = selected_item.get("mission_status")
-                status = (
-                    "completed" if mission_status == "completed" else
-                    "idle" if mission_status in terminal else
-                    "blocked" if mission_status == "waiting_feedback" else
-                    "assigned" if mission_status in {"received", "awaiting_approval"} else
-                    "coordinating"
-                )
-                progress = max(progress, min(100, int(selected_item.get("progress") or 0)))
-                current_task = selected_item.get("active_step", {}).get("title") if isinstance(selected_item.get("active_step"), dict) else ""
-                current_task = {
-                    "waiting_feedback": "等待用户反馈",
-                    "awaiting_approval": "等待计划审批",
-                    "completed": "任务已完成",
-                    "cancelled": "任务已取消",
-                    "failed": "任务失败",
-                }.get(str(mission_status), current_task or "拆分、协调、验收与汇报")
+                    status = self._space_status_from_step(str(current.get("status") or "draft"))
+            elif agent_id in other_work:
+                other = other_work[agent_id]
+                other_phase = other.get("mission_status")
+                if other_phase == "waiting_feedback" or (other_phase == "running" and other.get("waiting_reason")):
+                    status, fallback = "blocked", "等待处理"
+                elif other_phase in {"running", "planning", "evaluating"}:
+                    status, fallback = "working", "执行中"
+                else:
+                    status, fallback = "assigned", "已分配"
+                current = other.get("active_step") or {"title": other.get("mission_title")}
+                view["execution_label"] = "其他任务 · " + (other.get("execution_label") or fallback)
+                view["waiting_reason"] = other.get("waiting_reason") or ""
             nodes.append({
                 **node,
                 "status": status,
-                "progress": progress,
-                "current_task": current_task,
+                "progress": view["progress"],
+                "steps_summary": counts,
+                "execution_label": view["execution_label"] if selected_mission else "空闲",
+                "waiting_reason": view["waiting_reason"],
+                "current_task": current.get("title") or "",
                 "active_mission_count": active_mission_counts.get(agent_id, 0),
-                "is_commander": agent_id == "optimus",
-                "can_direct_command": agent_id == "optimus",
+                "is_commander": commander,
+                "can_direct_command": commander,
             })
 
         node_ids = {node["id"] for node in nodes}
@@ -678,8 +624,7 @@ class InboundRoutingMixin:
                 "id": selected_mission.get("id") or selected_mission_id,
                 "title": selected_mission.get("title") or (selected_item or {}).get("mission_title") or "",
                 "status": selected_mission.get("status") or (selected_item or {}).get("mission_status") or "",
-                "progress": (selected_item or {}).get("progress") or 0,
-                "active_step": (selected_item or {}).get("active_step"),
+                **overall,
             },
             "nodes": nodes,
             "edges": edges,
@@ -991,6 +936,7 @@ class InboundRoutingMixin:
         external_message_id: str = "",
         reply_to_external_message_id: str = "",
         metadata: Optional[dict[str, Any]] = None,
+        _connection=None,
     ) -> dict[str, Any]:
         text = str(content or "").strip()
         if not text:
@@ -1004,7 +950,7 @@ class InboundRoutingMixin:
         # Resolve before opening a write transaction. Never send task data to the graph.
         graph = guidance_catalog()
 
-        with self.connect(immediate=True) as conn:
+        with nullcontext(_connection) if _connection is not None else self.connect(immediate=True) as conn:
             if channel == "dashboard":
                 profile_user_id = str(
                     metadata.get("profile_user_id")
@@ -1201,58 +1147,15 @@ class InboundRoutingMixin:
                 }
 
             if related_mission:
-                conn.execute(
-                    "UPDATE command_messages SET mission_id=? WHERE id=?",
-                    (related_mission["id"], message_id),
-                )
-                self._add_event(
-                    conn,
-                    related_mission["id"],
-                    "feedback_received",
-                    related_mission["status"],
-                    related_mission["status"],
-                    user_external_id or "feishu-user",
-                    text,
-                    {"message_id": message_id},
-                )
-                if related_mission["status"] == "waiting_feedback":
-                    failed_steps = conn.execute(
-                        """
-                        SELECT COUNT(*) AS count FROM mission_steps
-                        WHERE mission_id=? AND plan_version=? AND status='failed'
-                        """,
-                        (related_mission["id"], related_mission["plan_version"]),
-                    ).fetchone()["count"]
-                    next_status = "dispatching" if failed_steps else "planning"
-                    if failed_steps:
-                        conn.execute(
-                            """
-                            UPDATE mission_steps
-                            SET status='ready', result_json='{}', lease_owner=NULL,
-                                lease_token=NULL,
-                                lease_expires_at=NULL, updated_at=?
-                            WHERE mission_id=? AND plan_version=? AND status='failed'
-                            """,
-                            (now, related_mission["id"], related_mission["plan_version"]),
-                        )
-                    related_mission = self._transition(
-                        conn,
-                        related_mission,
-                        next_status,
-                        actor=user_external_id or "feishu-user",
-                        detail="User feedback received; orchestration resumed",
-                    )
-                self._queue_notification(
-                    conn,
-                    mission=related_mission,
-                    text=f"已收到对 {related_mission['id']} 的反馈，擎天柱会纳入后续执行。",
-                    event_key=f"feedback-ack:{message_id}",
+                mission = self._apply_feedback(
+                    conn, related_mission, message_id=message_id,
+                    actor=user_external_id or "feishu-user", text=text,
                     reply_to=external_message_id,
                 )
                 return {
                     "action": "feedback",
                     "message": self._get_message(conn, message_id),
-                    "mission": self._serialize_mission(conn, related_mission),
+                    "mission": mission,
                 }
 
             if route["intent_type"] in {"discussion", "clarification_required", "finance_operation"}:

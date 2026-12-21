@@ -51,6 +51,34 @@ describe('知行图谱规则审核', () => {
     vi.resetAllMocks()
     localStorage.removeItem('jwt_token')
   })
+  it('shows video provenance instead of empty task samples and keeps review and revocation available', async () => {
+    const video = {title:'交付培训',span:'00:01–00:08',quote:'逐项核验',sha256:'b'.repeat(64),
+      basis:'步骤与交付清单一一对应。',check:'检查清单是否逐项签收。',project_name:'培训项目'}
+    const candidate = {...rule,video,project_name:'',reason:'降低漏检风险',count:0,total:0,sources:[]}
+    api.get.mockResolvedValueOnce(feed({items:[candidate]}))
+    const w = await setup()
+    for (const value of Object.values(video)) expect(w.get('.video-evidence').text()).toContain(value)
+    expect(w.get('.video-evidence').text()).toContain(candidate.reason)
+    expect(w.get('aside').text()).toContain('视频来源')
+    expect(w.text()).not.toContain('0 项依据')
+    expect(w.text()).not.toContain('样本 0')
+    expect(w.find('.sources').exists()).toBe(false)
+    await w.get('.publish').trigger('click')
+    expect(w.get('.review').text()).toContain('视频原文')
+    expect(w.get('.confirm').attributes('disabled')).toBeDefined()
+    expect(api.post).not.toHaveBeenCalled()
+    api.get.mockResolvedValueOnce(feed({revision:8,items:[{...candidate,state:'active'}]}))
+    await w.get('input[type=checkbox]').setValue(true)
+    await w.get('.confirm').trigger('click')
+    await flushPromises()
+    expect(w.get('.actions').text()).toContain('撤回这条规则')
+    await w.get('.actions button').trigger('click')
+    expect(api.post).toHaveBeenCalledTimes(1)
+    await w.get('.confirm').trigger('click')
+    await flushPromises()
+    expect(api.post).toHaveBeenLastCalledWith(path+'/rule-a/decision',
+      {action:'revoke',token:rule.token,revision:8},expect.anything())
+  })
   it('shows the original and exact evidence version, freezes review and posts only one explicit approval', async () => {
     const w = await setup()
     expect(w.get('.original').text()).toContain(rule.content)

@@ -173,7 +173,7 @@ def test_planning_receipt_provenance_bound_to_record(tmp_path,monkeypatch):
         db.execute("UPDATE mission_steps SET status='failed' WHERE id=?", (mission["steps"][0]["id"],))
         zx.sync(db,zx.STORE)
         item = zx.receipt_view(db,"fixture")["items"][0]
-        assert item["graph"]["bound"] and item["graph"]["version"] == "2.9.8"
+        assert item["graph"]["bound"] and item["graph"]["version"] == "2.6.2"
         assert item["graph"]["domains"] == ["project","planning","person"]
         db.execute("UPDATE mission_context_bindings SET retrieval_health_json='{}'")
         zx.sync(db,zx.STORE,force=True)

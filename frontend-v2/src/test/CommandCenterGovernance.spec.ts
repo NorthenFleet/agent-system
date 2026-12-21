@@ -1,9 +1,10 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import ElementPlus, { ElMessageBox } from 'element-plus'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const api = vi.hoisted(() => ({
+  getRemoteExecutionAccess: vi.fn(), planRemoteExecution: vi.fn(), executeRemoteStep: vi.fn(),
   downloadCommandCenterArtifact: vi.fn(), approveCommandCenterMission: vi.fn(), approveCommandCenterCompensation: vi.fn(),
   approveCommandCenterStep: vi.fn(), approveCommandCenterMemoryCandidate: vi.fn(),
   cancelCommandCenterMission: vi.fn(), createCommandCenterMission: vi.fn(),
@@ -19,7 +20,8 @@ vi.mock('@/api/commandCenter', () => api)
 vi.mock('@/api/projects', () => ({
   getProjects: vi.fn().mockResolvedValue({ projects: [{ id: 'project-1', name: '生产系统', project_type: 'software', status: 'active' }] })
 }))
-vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ isAdmin: true, user: { id: 1 }, authMode: 'development' }) }))
+const auth = vi.hoisted(() => ({ isAdmin: true, user: { id: 1 }, authMode: 'development' }))
+vi.mock('@/stores/auth', () => ({ useAuthStore: () => auth }))
 
 import CommandCenter from '@/views/CommandCenter.vue'
 
@@ -56,7 +58,10 @@ const mission = {
 describe('Command Center governance presentation', () => {
   afterEach(() => vi.clearAllMocks())
 
-  it('renders lifecycle, control point, evidence gate, effect journal and compensation', async () => {
+  beforeEach(() => {
+    auth.isAdmin = true
+    auth.authMode = 'development'
+    api.getRemoteExecutionAccess.mockResolvedValue({ enabled: false, blockers: ['production_login_required'], nodes: [] })
     api.getCommandCenterSummary.mockResolvedValue({ total: 1, active: 1, pending_approvals: 0, pending_step_approvals: 0, pending_compensations: 1, outbox_pending: 0, context_ready: 1, context_degraded: 0, context_by_status: {}, discussion_count: 0, clarification_pending: 0, routed_by_intent: {}, memory_candidates: { total: 0, pending_review: 0, published: 0, rejected: 0, by_status: {} }, by_status: {} })
     api.getCommandCenterProductionHealth.mockResolvedValue({ status: 'ready', storage: { backend: 'postgresql', source_of_truth: 'postgresql:///team_dashboard', capabilities: { multi_instance: true } }, storage_runtime: { backend: 'postgresql', connection_mode: 'threaded_pool', pool: { min_size: 1, max_size: 10, in_use: 1, peak_in_use: 4, acquire_timeouts_total: 0, connection_failures_total: 0, acquire_wait_ms_average: 2, acquire_wait_ms_max: 8 } }, work_runs: { backend: 'postgresql', total: 24, active: 1, expired_active_leases: 0, retry_attempts: 2, failed: 0, lease_reclaims: 1 }, workflow_runtime: { checkpoint_storage: { status: 'ready', backend: 'postgresql', installed_version: 9, required_version: 9, runtime_ddl: false } }, workers: { status: 'ready', required: 2, live: 2, stale: 0, stale_after_seconds: 20, workers: [] } })
     api.listCommandCenterTaskWorkbench.mockResolvedValue({ items: [{ mission_id: mission.id, mission_title: mission.title, mission_status: mission.status, mission_type: 'software', project_id: 'project-1', project_name: '生产系统', objective: mission.objective, approval_status: 'approved', current_agent_id: 'optimus', current_agent_name: '擎天柱', active_step: mission.steps[0], steps_summary: { total: 1, completed: 0, running: 0, failed: 1, pending: 0 }, linked_tasks: [], progress: 40, updated_at: mission.updated_at, waiting_reason: '等待补偿' }], total: 1 })
@@ -66,6 +71,9 @@ describe('Command Center governance presentation', () => {
     api.listCommandCenterMessages.mockResolvedValue({ messages: [], total: 0 })
     api.getCommandCenterAgentSpace.mockResolvedValue({ commander: 'optimus', single_entry: true, mission: { id: mission.id, title: mission.title, status: mission.status, progress: 40, active_step: mission.steps[0] }, nodes: [], edges: [], lanes: [], updated_at: mission.updated_at })
 
+  })
+
+  async function mountCenter() {
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [{ path: '/command-center', component: { template: '<div />' } }]
@@ -74,6 +82,211 @@ describe('Command Center governance presentation', () => {
     await router.isReady()
     const wrapper = mount(CommandCenter, { attachTo: document.body, global: { plugins: [ElementPlus, router] } })
     await flushPromises()
+    return wrapper
+  }
+
+  const node = { node_id: 'mini-east', tailscale_id: 'nPrivateIdentifier', eligible: true, blockers: [] }
+  const access = { enabled: true, blockers: [], nodes: [node] }
+  const snapshot = {
+    node_id: node.node_id, operation: 'host.info', request_id: 'remote-example', run_id: 'run-123',
+    step_id: 'step-1', plan_version: 3, attempt: 1, status: 'unknown', label: '等待远端核实',
+    remote_outcome: 'succeeded', stop_status: 'unknown', updated_at: mission.updated_at,
+    sequence: 8, summary: '已取得操作系统版本回执',
+    events: [{ sequence: 7, label: '节点已受理', at: mission.created_at }]
+  }
+  const remoteStep = {
+    ...mission.steps[0], task_type: 'cluster_operation', executor: 'cluster-readonly-v1',
+    plan_version: 3, status: 'ready', approval_required: true, side_effect: false,
+    input: { cluster_operation: { request_id: snapshot.request_id, operation: 'host.info', node_id: node.node_id, tailscale_id: node.tailscale_id } }
+  }
+  const grant = {
+    id: 'step-approval-pilot', contract_hash: '4'.repeat(64), status: 'approved',
+    step_id: remoteStep.id, mission_id: mission.id, plan_version: 3,
+    expires_at: '2099-09-16T00:00:00Z', consumed: false
+  }
+
+  it('shows authoritative remote history separately from stop evidence without firing an action', async () => {
+    api.getCommandCenterMission.mockResolvedValue({ ...mission, remote_executions: [snapshot] })
+    api.listCommandCenterTaskWorkbench.mockResolvedValue({ items: [{
+      mission_id: mission.id, mission_title: mission.title, mission_status: mission.status,
+      mission_type: 'software', linked_tasks: [], remote_executions: [snapshot]
+    }], total: 1 })
+    const wrapper = await mountCenter()
+    try {
+      expect(wrapper.get('.mission-item').text()).toContain('mini-east')
+      expect(wrapper.get('.mission-item').text()).toContain('等待远端核实')
+      const detail = wrapper.get('.remote-record')
+      for (const datum of ['mini-east', '等待远端核实', '#8', '已取得操作系统版本回执', '节点已受理', '执行结果', '成功', '停止状态', '未确认']) {
+        expect(detail.text()).toContain(datum)
+      }
+      expect(detail.get('time').attributes('datetime')).toBe(snapshot.updated_at)
+      expect(api.planRemoteExecution).not.toHaveBeenCalled()
+      expect(api.executeRemoteStep).not.toHaveBeenCalled()
+    } finally { wrapper.unmount() }
+  })
+
+  it('only offers eligible nodes and opens a returned plan for separate approval', async () => {
+    auth.authMode = 'production'
+    api.getRemoteExecutionAccess.mockResolvedValue({ ...access, nodes: [node, {
+      node_id: 'mini-west', tailscale_id: 'nHidden', eligible: false, blockers: ['maintenance']
+    }] })
+    api.planRemoteExecution.mockResolvedValue({ ...mission, title: '节点系统信息检查', status: 'awaiting_approval', steps: [remoteStep] })
+    const wrapper = await mountCenter()
+    try {
+      await wrapper.findAll('[role="tab"]').find(tab => tab.text() === '新建任务')!.trigger('click')
+      expect(wrapper.find('.remote-record').exists()).toBe(false)
+      expect(wrapper.get('.remote-plan').text()).toContain('维护')
+      expect(wrapper.html()).not.toContain(node.tailscale_id)
+      expect(wrapper.findAll('.remote-plan button')).toHaveLength(1)
+      expect(api.planRemoteExecution).not.toHaveBeenCalled()
+      await wrapper.get('.remote-plan button').trigger('click')
+      await flushPromises()
+      expect(api.planRemoteExecution).toHaveBeenCalledWith({
+        request_id: expect.stringMatching(/^remote-[0-9a-f-]{32,36}$/i),
+        node_id: node.node_id, tailscale_id: node.tailscale_id
+      })
+      expect(wrapper.get('.approval-panel').isVisible()).toBe(true)
+      expect(wrapper.get('.mission-detail').text()).toContain('节点系统信息检查')
+      expect(api.approveCommandCenterMission).not.toHaveBeenCalled()
+      expect(api.executeRemoteStep).not.toHaveBeenCalled()
+    } finally { wrapper.unmount() }
+  })
+
+  it.each([false, true])('requests approval or executes explicitly for an eligible ready step (approved=%s)', async approved => {
+    auth.authMode = 'production'
+    api.getRemoteExecutionAccess.mockResolvedValue(access)
+    const step_approval = approved ? grant : undefined
+    api.getCommandCenterMission.mockResolvedValue({
+      ...mission, status: 'running', steps: [{ ...remoteStep, step_approval }],
+      remote_executions: [{ ...snapshot, run_id: '', status: 'registered', label: '已登记', attempt: 0,
+        summary: '', remote_outcome: 'not_sent', stop_status: 'none', sequence: 1, events: [] }]
+    })
+    api.executeRemoteStep.mockResolvedValue({ ...mission, remote_executions: [snapshot] })
+    const wrapper = await mountCenter()
+    try {
+      const button = wrapper.get('.remote-step button')
+      expect(button.text()).toBe(approved ? '执行只读检查' : '申请步骤审批')
+      expect(wrapper.get('.remote-record').text()).toContain('未派发')
+      expect(wrapper.get('.remote-record').text()).toContain('未请求停止')
+      expect(api.executeRemoteStep).not.toHaveBeenCalled()
+      await button.trigger('click')
+      await flushPromises()
+      expect(api.executeRemoteStep).toHaveBeenCalledTimes(1)
+      expect(api.executeRemoteStep).toHaveBeenCalledWith(mission.id, remoteStep.id, approved
+        ? { approval_id: grant.id, contract_hash: grant.contract_hash }
+        : {})
+      expect(wrapper.get('.remote-record').text()).toContain(snapshot.summary)
+      expect(wrapper.find('.remote-step button').exists()).toBe(false)
+    } finally { wrapper.unmount() }
+  })
+
+  it.each(['id', 'contract_hash'])('blocks an approved execution with missing %s', async field => {
+    auth.authMode = 'production'
+    api.getRemoteExecutionAccess.mockResolvedValue(access)
+    api.getCommandCenterMission.mockResolvedValue({
+      ...mission, status: 'running', steps: [{ ...remoteStep, step_approval: { ...grant, [field]: '' } }]
+    })
+    const wrapper = await mountCenter()
+    try {
+      expect(wrapper.get('.remote-step').text()).toContain('授权')
+      expect(wrapper.find('.remote-step button').exists()).toBe(false)
+      expect(api.executeRemoteStep).not.toHaveBeenCalled()
+    } finally { wrapper.unmount() }
+  })
+
+  it.each(['dispatching', 'unverified', 'confirmed'])('does not reissue a %s request even if the step still reads ready', async status => {
+    auth.authMode = 'production'
+    api.getRemoteExecutionAccess.mockResolvedValue(access)
+    api.getCommandCenterMission.mockResolvedValue({
+      ...mission, status: 'running', steps: [remoteStep],
+      remote_executions: [{ ...snapshot, status }]
+    })
+    const wrapper = await mountCenter()
+    try {
+      expect(wrapper.get('.remote-step').text()).toContain('核对结果')
+      expect(wrapper.find('.remote-step button').exists()).toBe(false)
+      expect(api.executeRemoteStep).not.toHaveBeenCalled()
+    } finally { wrapper.unmount() }
+  })
+
+  it.each([
+    ['disabled', '正式'], ['forbidden', '无法'], ['member', '管理员'], ['mismatch', '身份']
+  ])('keeps the ordinary workspace usable when remote access is %s', async (reason, message) => {
+    auth.authMode = 'production'
+    auth.isAdmin = reason !== 'member'
+    api.getCommandCenterMission.mockResolvedValue({ ...mission, status: 'running', steps: [remoteStep] })
+    if (reason === 'forbidden') api.getRemoteExecutionAccess.mockRejectedValue({ response: { status: 403 }, message: 'secret-detail' })
+    if (reason === 'mismatch') api.getRemoteExecutionAccess.mockResolvedValue({ ...access, nodes: [{ ...node, tailscale_id: 'nChanged' }] })
+    const wrapper = await mountCenter()
+    try {
+      expect(wrapper.get('.mission-item').text()).toContain(mission.title)
+      expect(wrapper.get('.remote-step').text()).toContain(message)
+      expect(wrapper.find('.remote-step button').exists()).toBe(false)
+      expect(wrapper.text()).not.toContain('secret-detail')
+      if (reason === 'member') expect(api.getRemoteExecutionAccess).not.toHaveBeenCalled()
+      expect(api.executeRemoteStep).not.toHaveBeenCalled()
+    } finally { wrapper.unmount() }
+  })
+
+  it('shows measured steps and the actual wait on each surface without inventing progress for idle agents or unplanned work', async () => {
+    const pending = { total: 0, completed: 0, running: 0, failed: 0, pending: 0, waiting_dependency: 0, waiting_approval: 0, cancelled: 0 }
+    const item = {
+      mission_id: mission.id, mission_title: mission.title, mission_status: 'running',
+      mission_type: 'software', project_name: '生产系统', linked_tasks: [],
+      current_agent_id: 'optimus', current_agent_name: '擎天柱', active_step: null,
+      steps_summary: { ...pending, total: 4, completed: 1, waiting_dependency: 3 },
+      execution_label: '等待前置步骤', waiting_reason: '备份尚未生成', progress: 75
+    }
+    api.listCommandCenterTaskWorkbench.mockResolvedValue({ items: [
+      item,
+      { ...item, mission_id: 'new', mission_title: '新任务', mission_status: 'planning',
+        steps_summary: pending, execution_label: '规划中', waiting_reason: '', progress: 0 }
+    ], total: 2 })
+    const node = {
+      id: 'optimus', agent_id: 'optimus', name: '擎天柱', is_commander: true, lane: 'commander',
+      x: 50, y: 20, status: 'assigned', current_task: '审批部署', active_mission_count: 1,
+      steps_summary: { ...pending, total: 2, completed: 1, waiting_approval: 1 },
+      execution_label: '等待步骤审批', waiting_reason: '需要确认发布范围', progress: 75
+    }
+    api.getCommandCenterAgentSpace.mockResolvedValue({ mission: { id: mission.id, title: mission.title }, edges: [], lanes: [], nodes: [
+      node,
+      { ...node, id: 'idle', agent_id: 'idle', name: '空闲成员', is_commander: false, status: 'idle',
+        current_task: '', active_mission_count: 0, steps_summary: pending, execution_label: '', waiting_reason: '', progress: 0 }
+    ] })
+    const wrapper = await mountCenter()
+    try {
+      const [active, planning] = wrapper.findAll('.mission-item')
+      expect(active!.text()).toContain('等待前置步骤')
+      expect(active!.text()).toContain('备份尚未生成')
+      expect(active!.text()).toContain('擎天柱')
+      expect(active!.text()).toContain('1/4')
+      expect(active!.get('.mission-progress span').attributes('style')).toContain('25%')
+      expect(active!.text()).not.toContain('等待擎天柱规划')
+      expect(planning!.text()).not.toContain('0/0')
+      expect(planning!.find('.mission-progress').exists()).toBe(false)
+      await wrapper.findAll('[role="tab"]').find(tab => tab.text() === '智能体团队')!.trigger('click')
+      await flushPromises()
+      for (const selector of ['.space-node', 'button.agent-status-row']) {
+        const [worker, idle] = wrapper.findAll(selector)
+        expect(worker!.text()).toContain('等待步骤审批')
+        expect(worker!.text()).toContain('1/2')
+        expect(worker!.text()).not.toContain('75%')
+        expect(idle!.text()).toContain('待命')
+        expect(idle!.text()).not.toMatch(/0\/0|0%/)
+        expect(idle!.find('.space-node-progress, .el-progress').exists()).toBe(false)
+      }
+      expect(wrapper.get('.space-inspector').text()).toContain('等待步骤审批')
+      expect(wrapper.get('.space-inspector').text()).toContain('需要确认发布范围')
+      expect(wrapper.get('button.agent-status-row').text()).toContain('需要确认发布范围')
+      expect(wrapper.get('.space-node-progress span').attributes('style')).toContain('50%')
+      expect(wrapper.get('.agent-progress-cell [role="progressbar"]').attributes('aria-valuenow')).toBe('50')
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('renders lifecycle, control point, evidence gate, effect journal and compensation', async () => {
+    const wrapper = await mountCenter()
 
     // Moving between views must retain draft state and leave business actions untouched.
     const openView = async (label: string) => {

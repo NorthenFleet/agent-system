@@ -1,4 +1,4 @@
-"""Canonical cluster step integration; not registered with a production worker.
+"""Canonical cluster step integration for explicitly requested operations.
 
 No second approval store, cross-database transaction, or remote exactly-once
 claim. A CommandCenter lease and its consumed approval authorize one dispatch.
@@ -13,7 +13,8 @@ from services.cluster_execution import ExecutionBlocked, OperationRequest
 
 class ClusterStepAuthority:
     def __init__(self, *, command_center, work_runs, step_id: str,
-                 lease_token: str, worker_id: str):
+                 lease_token: str, worker_id: str, journal=None):
+        self.journal = journal
         if command_center.repository is not work_runs.repository:
             raise ExecutionBlocked("shared_repository_required")
         if not step_id or not lease_token or not worker_id:
@@ -84,6 +85,8 @@ class ClusterStepAuthority:
         with self.command_center.connect(immediate=True) as conn:
             mission, step = self._locked(conn)
             approval = self._validate(conn, mission, step, request, actor)
+            if self.journal is not None:
+                self.journal.verify(conn, mission, step)
             proof = {"mission_id": mission["id"], "plan_version": step["plan_version"],
                      "step_id": self.step_id, "approval_id": approval["id"],
                      "contract_hash": approval["contract_hash"],
@@ -104,6 +107,8 @@ class ClusterStepAuthority:
                 conn.execute("UPDATE mission_steps SET work_run_id=? WHERE id=?", (run["id"], self.step_id))
                 run = self.work_runs.transition(run["id"], "running", actor=self.worker_id,
                     detail="Canonical approved cluster dispatch", _connection=conn, _step_fence=self.lease_sha256)
+                if self.journal is not None:
+                    self.journal.dispatched(conn, mission["id"], run["id"])
             elif run["input_context"].get("_cluster_step_fence", {}).get("lease_sha256") != self.lease_sha256:
                 # A fresh approval may resolve an old attempt, never dispatch it
                 # again. Close the newly claimed step in this same transaction.
@@ -169,6 +174,8 @@ class ClusterStepAuthority:
             if accepted:
                 self.work_runs.transition(run_id, "completed", actor=self.worker_id,
                     detail="Canonical step accepted", _connection=conn, _step_fence=self.lease_sha256)
+            if self.journal is not None:
+                self.journal.settled(conn, mission["id"], receipt, accepted)
             return receipt
 
     def reconcile(self, run_id: str) -> dict:

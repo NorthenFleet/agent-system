@@ -24,7 +24,7 @@
             </router-link>
           </div>
           <p v-if="impactView">按项目和任务类型比较启用前后的回执。优化和淘汰建议需逐条确认后才会执行。</p>
-          <p v-else>历史回执用于统计和提出候选。只有你逐条确认发布的规则，才会指导适用范围内的新任务。</p>
+          <p v-else>候选规则可来自历史回执或视频。只有你逐条确认发布的规则，才会指导适用范围内的新任务。</p>
         </div>
         <button type="button" :disabled="busy || !!review" @click="load()">{{ busy ? '处理中…' : '刷新' }}</button>
       </div>
@@ -53,8 +53,8 @@
                     :aria-current="item.id === selected.id" @click="pick(item.id)">
               <small>{{ domain(item) }} · {{ taskType(item) }}</small>
               <strong>{{ item.title }}</strong>
-              <small>{{ project(item) }} · {{ item.count }} 项依据</small>
-              <small v-if="item.impact && impactView">{{ item.impact.started_at ? 'V' + (item.impact.started_revision || item.revision) : '未生效' }} · 基线 {{ item.impact.before.n }} 项<span v-if="item.impact.started_at"> · 启用后 {{ item.impact.after.n }} 项</span></small>
+              <small>{{ project(item) }} · {{ item.video ? '视频来源' : item.count + ' 项依据' }}</small>
+              <small v-if="item.impact && !item.video && impactView">{{ item.impact.started_at ? 'V' + (item.impact.started_revision || item.revision) : '未生效' }} · 基线 {{ item.impact.before.n }} 项<span v-if="item.impact.started_at"> · 启用后 {{ item.impact.after.n }} 项</span></small>
             </button>
           </aside>
           <article :key="selected.id" ref="detail" tabindex="-1" class="box">
@@ -69,32 +69,35 @@
               <h3>{{ selected.state === 'active' && selected.impact?.recommendation === 'optimize' ? '优化前原文' : '规则原文' }}</h3>
               <p>{{ selected.content }}</p>
             </div>
-            <ZhixingImpact v-if="selected.impact" :impact="selected.impact" :state="state"
+            <ZhixingImpact v-if="selected.impact && (!selected.video || selected.state!=='pending' || impactView)" :impact="selected.impact" :state="state"
                            :source-label="sourceLabel" :date-text="dateText" />
             <p v-else-if="impactView" class="warn">尚无此版本的统计数据。</p>
-            <div class="spread">
-              <h3>提出依据</h3>
-              <small v-if="selected.impact?.prior_id">优化依据来自上一版的 {{ selected.total }} 项任务</small>
-              <small v-else>样本 {{ selected.total }} 份 · 符合条件 {{ selected.count }} 份</small>
-            </div>
-            <p>{{ selected.reason || '暂无补充说明' }}</p>
-            <h3 class="source-head">来源回执 · {{ selected.sources.length }}</h3>
-            <p v-if="!selected.sources.length">暂无可回查的来源记录。</p>
-            <div class="sources">
-              <router-link v-for="src in selected.sources" :key="src.mission_id + ':' + src.plan_version"
-                           :to="{path: '/zhixing-receipts', query: {mission_id: src.mission_id, plan_version: String(src.plan_version)}}"
-                           target="_blank" rel="noopener noreferrer">
-                <span>{{ src.mission_id }} · 计划 V{{ src.plan_version }} ↗</span>
-                <small>{{ sourceLabel(src.verdict) }} · {{ src.evidence_count }} 条证据 · {{ src.artifact_count }} 个产物</small>
-              </router-link>
-            </div>
+            <ZhixingVideoEvidence v-if="selected.video" :rule-id="selected.id" :video="selected.video" :reason="selected.reason" />
+            <template v-else>
+              <div class="spread">
+                <h3>提出依据</h3>
+                <small v-if="selected.impact?.prior_id">优化依据来自上一版的 {{ selected.total }} 项任务</small>
+                <small v-else>样本 {{ selected.total }} 份 · 符合条件 {{ selected.count }} 份</small>
+              </div>
+              <p>{{ selected.reason || '暂无补充说明' }}</p>
+              <h3 class="source-head">来源回执 · {{ selected.sources.length }}</h3>
+              <p v-if="!selected.sources.length">暂无可回查的来源记录。</p>
+              <div class="sources">
+                <router-link v-for="src in selected.sources" :key="src.mission_id + ':' + src.plan_version"
+                             :to="{path: '/zhixing-receipts', query: {mission_id: src.mission_id, plan_version: String(src.plan_version)}}"
+                             target="_blank" rel="noopener noreferrer">
+                  <span>{{ src.mission_id }} · 计划 V{{ src.plan_version }} ↗</span>
+                  <small>{{ sourceLabel(src.verdict) }} · {{ src.evidence_count }} 条证据 · {{ src.artifact_count }} 个产物</small>
+                </router-link>
+              </div>
+            </template>
 
             <section v-if="review" ref="panel" tabindex="-1" class="review" aria-label="确认单条规则">
               <h3>{{ review.action === 'dismiss' ? '暂不采纳本批建议' : labels[review.action] + '这条规则' }}？</h3>
               <p>{{ review.rule.title }} · {{ project(review.rule) }} · {{ taskType(review.rule) }} · {{ domain(review.rule) }}</p>
               <p v-if="review.action === 'optimize'">新版本原文　{{ review.rule.impact?.proposed_content }}</p>
               <p>{{ implications[review.action] }}</p>
-              <label v-if="needsCheck(review.action)"><input v-model="acknowledged" type="checkbox" :disabled="busy">{{ isSuggestion(review.action) ? '我已核对本批对比数据、建议内容与影响' : '我已核对这条规则的原文、适用范围和来源回执' }}</label>
+              <label v-if="needsCheck(review.action)"><input v-model="acknowledged" type="checkbox" :disabled="busy">{{ isSuggestion(review.action) ? '我已核对本批对比数据、建议内容与影响' : review.rule.video ? '我已核对视频原文、推导依据、适用范围和验证方法' : '我已核对这条规则的原文、适用范围和来源回执' }}</label>
               <label v-if="feed.requires_login" class="credential">
                 开发模式下，{{ feed.username }} 需用本人登录密码核验本次操作。主会话保持不变。
                 <input ref="password" type="password" autocomplete="off" placeholder="本人登录密码" :disabled="busy"
@@ -131,6 +134,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import ZhixingImpact, { type Impact, type Source } from '@/components/ZhixingImpact.vue'
+import ZhixingVideoEvidence, { type VideoEvidence } from '@/components/ZhixingVideoEvidence.vue'
 import ZhixingSync from '@/components/ZhixingSync.vue'
 import apiClient from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
@@ -158,10 +162,10 @@ interface Rule {
   id:string; token:string; state:State; title:string; content:string; domain:string
   mission_type:'document'|'software'; project_id:string; project_name:string
   reason:string; count:number; total:number; created_at:string; decided_at:string; revision:number
-  sources:Source[]; impact?:Impact
+  sources:Source[]; impact?:Impact; video?:VideoEvidence
 }
 interface Feed { guidance_pending?:boolean; requires_login:boolean; username:string; status:'ready'|'stale'|'unavailable'; synced_at:string; revision:number; items:Rule[] }
-const project = (r:Rule) => r.project_name || r.project_id || '未指定项目'
+const project = (r:Rule) => r.project_name || r.video?.project_name || r.project_id || '未指定项目'
 const taskType = (r:Rule) => r.mission_type === 'software' ? '代码开发' : '研发办公'
 function domain(r:Rule) {
   const id = asDomain(r.domain)
@@ -285,7 +289,15 @@ async function load(notice = '', waitForSync = false, previous = id.value, optim
     if (!validSession()) { clear(); return }
     if (!['ready','stale'].includes(data.status) || !Array.isArray(data.items) || !Number.isInteger(data.revision)) throw new Error()
     feed.value = data
-    if (resetView || !tabs.value.includes(state.value)) state.value = defaultTab()
+    const requestedId = resetView && typeof route.query.rule_id === 'string' ? route.query.rule_id : ''
+    const linked = requestedId ? data.items.find(r => r.id === requestedId && tabs.value.includes(r.state)) : undefined
+    if (linked) {
+      state.value = linked.state
+      previous = linked.id
+    } else if (resetView || !tabs.value.includes(state.value)) {
+      state.value = defaultTab()
+      if (requestedId) message.value = '未找到指定的规则，请核对规则编号和状态。'
+    }
     resetView = false
     id.value = optimized ? data.items.find(r => r.impact?.prior_id === previous && r.state === 'active')?.id || '' : previous
   } catch (e) {
@@ -460,4 +472,3 @@ article {padding:clamp(16px,2vw,25px)}
   .sources {max-height:200px}
 }
 </style>
-

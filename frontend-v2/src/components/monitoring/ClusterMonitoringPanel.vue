@@ -3,12 +3,12 @@
     <div class="cluster-heading">
       <div>
         <h2>🖥️ 集群设备</h2>
-        <p>网络、采集、服务与身份状态独立展示 · 第一、二阶段只读</p>
+        <p>分别查看节点网络、遥测、服务与身份状态</p>
       </div>
       <div class="cluster-heading-status">
         <span class="managed-count">{{ snapshot ? `${managedNodes.length} 台受管节点` : '节点清单加载中' }}</span>
         <span v-if="clientSnapshotStale" class="stale-badge">快照陈旧</span>
-        <span class="readonly-badge">调度已禁用</span>
+        <span class="readonly-badge">只读监控</span>
       </div>
     </div>
 
@@ -60,7 +60,7 @@
             <small>{{ node.services.length ? `${node.services.length} 项探测` : '未上报服务' }}</small>
           </div>
           <div class="status-item">
-            <span>调度</span>
+            <span>自动调度</span>
             <strong class="state-disabled">不可调度</strong>
             <small>{{ schedulingReasonLabel(node.scheduling.reason) }}</small>
           </div>
@@ -100,10 +100,15 @@
     <section v-if="snapshot?.execution" class="execution-preparation" data-testid="execution-preparation">
       <header class="execution-header">
         <div>
-          <h3>🛡️ 受控执行准备</h3>
-          <p>仅展示启用前条件；当前没有远程执行入口。</p>
+          <h3>{{ isPilot ? '远端只读检查' : '受控执行准备' }}</h3>
+          <p v-if="canRequest">
+            <a href="/command-center">前往指挥中心</a>，在「新建任务」中选择「远端只读检查」。计划和步骤分别获批后才可手动执行。
+          </p>
+          <p v-else>此页仅展示检查条件，执行申请由指挥中心处理。</p>
         </div>
-        <span class="execution-disabled">未启用</span>
+        <span class="execution-badge" :class="{ 'execution-ready': canRequest }">
+          {{ executionStale ? '状态待刷新' : canRequest ? '可申请' : isPilot ? '暂未开放' : '未启用' }}
+        </span>
       </header>
 
       <div class="execution-governance">
@@ -132,7 +137,7 @@
         <strong v-else>未声明允许操作</strong>
       </div>
 
-      <div class="execution-blockers">
+      <div v-if="!executionStale && snapshot.execution.blockers.length" class="execution-blockers">
         <span>全局阻塞项</span>
         <div class="blocker-list">
           <span v-for="blocker in snapshot.execution.blockers" :key="blocker" class="blocker-chip">
@@ -146,13 +151,15 @@
           v-for="nodeState in managedExecutionNodes"
           :key="nodeState.node_id"
           class="execution-node-row"
-          :class="{ 'readiness-stale': clientSnapshotStale }"
+          :class="{ 'readiness-stale': executionStale }"
         >
           <strong>{{ executionNodeName(nodeState.node_id) }}</strong>
-          <span v-if="clientSnapshotStale">快照陈旧，无法判断准备状态</span>
+          <span v-if="executionStale">快照陈旧，无法判断准备状态</span>
           <span v-else-if="nodeState.blockers.length">
             {{ nodeState.blockers.map(executionBlockerLabel).join('、') }}
           </span>
+          <span v-else-if="canRequest && nodeState.ready === true" class="state-fresh">可申请只读检查</span>
+          <span v-else-if="isPilot">暂未通过全部检查条件</span>
           <span v-else>基础观测通过，仍不可执行</span>
         </div>
       </div>
@@ -210,6 +217,14 @@ const managedExecutionNodes = computed(() => {
 const clientSnapshotStale = computed(() => fetchFailed.value || (
   lastSuccessfulAt.value != null && nowMs.value - lastSuccessfulAt.value >= 90000
 ))
+const isPilot = computed(() => snapshot.value?.execution?.mode === 'readonly_pilot')
+const executionStale = computed(() => clientSnapshotStale.value || snapshot.value?.discovery.state !== 'fresh')
+const canRequest = computed(() => {
+  const execution = snapshot.value?.execution
+  return isPilot.value && !executionStale.value && execution?.enabled === true &&
+    !execution.blockers.length && execution.operations.some(op => op.operation === 'host.info' && op.read_only) &&
+    managedExecutionNodes.value.some(node => node.ready === true && !node.blockers.length)
+})
 
 async function refresh() {
   if (loading.value) return
@@ -356,7 +371,7 @@ function dateTimeText(value: string) {
 }
 
 function schedulingReasonLabel(reason: string) {
-  return reason === 'phase_2_read_only' ? '阶段二只读' : (reason || '原因未上报')
+  return reason === 'phase_2_read_only' ? '仅供监控' : '调度条件未满足'
 }
 
 function executionOwnerLabel(value: string) {
@@ -380,7 +395,19 @@ function executionBlockerLabel(value: string) {
     execution_not_activated: '执行能力尚未激活',
     approval_adapter_not_connected: '审批适配器未连接',
     dedicated_credentials_not_configured: '专用凭据未配置',
-    production_login_required: '需要生产登录模式',
+    production_login_required: '请使用正式账号登录',
+    administrator_required: '仅管理员可发起远端检查',
+    restricted_account_required: '尚未确认远端专用账户的限制',
+    managed_node_required: '目标节点尚未纳管',
+    remote_node_required: '仅支持远端节点',
+    identity_mismatch: '节点身份与登记目标不一致',
+    ambiguous_identity: '无法唯一识别该节点',
+    invalid_inventory: '节点清单信息不完整',
+    tailnet_address_required: '未找到唯一的 Tailscale 地址',
+    host_trust_invalid: '主机信任记录无效',
+    host_trust_mismatch: '主机信任记录与地址不符',
+    credential_identity_mismatch: '节点与凭据身份不一致',
+    unsafe_credential_files: '凭据文件未通过安全检查',
     identity_unconfirmed: '节点身份未确认',
     maintenance: '节点处于维护状态',
     network_unavailable: '节点网络不可用',
@@ -466,8 +493,10 @@ defineExpose({ refresh })
 .execution-preparation { margin-top: 16px; padding: 15px; background: var(--card-bg); border: 1px solid rgba(210, 153, 34, .3); border-radius: 9px; }
 .execution-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .execution-header h3 { margin: 0; color: var(--text-primary); font-size: 15px; }
-.execution-header p { margin: 4px 0 0; color: var(--text-secondary); font-size: 11px; }
-.execution-disabled { white-space: nowrap; padding: 4px 9px; color: #d29922; background: rgba(210, 153, 34, .1); border: 1px solid rgba(210, 153, 34, .25); border-radius: 999px; font-size: 11px; }
+.execution-header p { margin: 4px 0 0; color: var(--text-secondary); font-size: 12px; line-height: 1.65; }
+.execution-header a { color: var(--el-color-primary, #58a6ff); text-underline-offset: 3px; }
+.execution-badge { white-space: nowrap; padding: 4px 9px; color: #d29922; background: rgba(210, 153, 34, .1); border: 1px solid rgba(210, 153, 34, .25); border-radius: 999px; font-size: 11px; }
+.execution-badge.execution-ready { color: #3fb950; background: rgba(63, 185, 80, .1); border-color: rgba(63, 185, 80, .3); }
 .execution-governance { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
 .execution-governance > div, .execution-operations, .execution-blockers { padding: 9px; background: var(--panel-bg); border: 1px solid var(--line-color); border-radius: 7px; }
 .execution-governance span, .execution-operations > span, .execution-blockers > span { display: block; color: var(--text-secondary); font-size: 10px; }

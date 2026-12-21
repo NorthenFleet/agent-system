@@ -11,6 +11,14 @@ from services.command_center.errors import CommandCenterError
 
 class SerializationMixin:
     @staticmethod
+    def _event_metadata(row):
+        data = _loads(row["metadata"], {})
+        if row["event_type"] == "remote_host_info":
+            return {k: data[k] for k in ("request_id","node_id","operation","step_id","plan_version",
+                    "attempt","run_id","status","remote_outcome","stop_status","sequence") if k in data}
+        return data
+
+    @staticmethod
     def _title_from_objective(objective: str) -> str:
         compact = " ".join(str(objective).split())
         return compact[:60] + ("…" if len(compact) > 60 else "")
@@ -266,6 +274,8 @@ class SerializationMixin:
             (item["id"], item["plan_version"]),
         ).fetchall()
         item["steps"] = [self._serialize_step(step) for step in steps]
+        from services.cluster_journal import project as remote_projection
+        item["remote_executions"] = remote_projection(conn, item)
         binding_rows = conn.execute(
             """
             SELECT * FROM mission_context_bindings
@@ -439,7 +449,7 @@ class SerializationMixin:
             item["events"] = [
                 {
                     **dict(event),
-                    "metadata": _loads(event["metadata"], {}),
+                    "metadata": self._event_metadata(event),
                 }
                 for event in events
             ]

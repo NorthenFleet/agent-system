@@ -43,21 +43,24 @@
           <h4>{{ item.kind === 'candidate' ? '候选规则原文' : '当前规则原文' }}</h4>
           <p>{{ detail.rule.content }}</p>
         </div>
-        <ZhixingImpact v-if="detail.rule.impact" :impact="detail.rule.impact" :state="detail.rule.state"
+        <ZhixingImpact v-if="detail.rule.impact && (!detail.rule.video || item.kind!=='candidate')" :impact="detail.rule.impact" :state="detail.rule.state"
                        :source-label="sourceLabel" :date-text="dateText" />
-        <h3>{{ item.kind === 'candidate' ? '提出依据' : '原规则依据' }} · {{ detail.rule.count }}/{{ detail.rule.total }} 项任务</h3>
-        <p>{{ detail.rule.reason || item.summary }}</p>
-        <details class="sources" :open="item.kind==='candidate'">
-          <summary>来源回执 · {{ detail.rule.sources.length }} 项</summary>
-          <div class="receipts">
-            <router-link v-for="src in detail.rule.sources" :key="src.mission_id + ':' + src.plan_version"
-                         :to="{path:'/zhixing-receipts',query:{mission_id:src.mission_id,plan_version:String(src.plan_version)}}"
-                         target="_blank" rel="noopener noreferrer">
-              <span>{{ src.mission_id }} · 计划 V{{ src.plan_version }} ↗</span>
-              <small>{{ sourceLabel(src.verdict) }} · {{ src.evidence_count }} 条证据 · {{ src.artifact_count }} 个产物</small>
-            </router-link>
-          </div>
-        </details>
+        <ZhixingVideoEvidence v-if="detail.rule.video" :rule-id="detail.rule.id" :video="detail.rule.video" :reason="detail.rule.reason" />
+        <template v-else>
+          <h3>{{ item.kind === 'candidate' ? '提出依据' : '原规则依据' }} · {{ detail.rule.count }}/{{ detail.rule.total }} 项任务</h3>
+          <p>{{ detail.rule.reason || item.summary }}</p>
+          <details class="sources" :open="item.kind==='candidate'">
+            <summary>来源回执 · {{ detail.rule.sources.length }} 项</summary>
+            <div class="receipts">
+              <router-link v-for="src in detail.rule.sources" :key="src.mission_id + ':' + src.plan_version"
+                           :to="{path:'/zhixing-receipts',query:{mission_id:src.mission_id,plan_version:String(src.plan_version)}}"
+                           target="_blank" rel="noopener noreferrer">
+                <span>{{ src.mission_id }} · 计划 V{{ src.plan_version }} ↗</span>
+                <small>{{ sourceLabel(src.verdict) }} · {{ src.evidence_count }} 条证据 · {{ src.artifact_count }} 个产物</small>
+              </router-link>
+            </div>
+          </details>
+        </template>
       </template>
       <div v-if="!decision" class="actions" data-group="actions" tabindex="-1">
         <button type="button" class="secondary" @click="begin(secondary)">{{ label(secondary) }}</button>
@@ -88,6 +91,7 @@ import apiClient from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 import { asDomain,domainTitles } from '@/utils/zhixing'
 import ZhixingImpact, {type Impact,type Source} from '@/components/ZhixingImpact.vue'
+import ZhixingVideoEvidence, {type VideoEvidence} from '@/components/ZhixingVideoEvidence.vue'
 
 const base = '/api/v3/command-center/zhixing'
 const categories = {rule:'规则',permission:'权限',info:'信息'}
@@ -104,7 +108,7 @@ interface Sync extends Auth {
 interface Rule {
   id:string; token:string; state:string; title:string; content:string; revision:number
   project_id:string; project_name:string; domain:string; mission_type:string
-  reason:string; count:number; total:number; sources:Source[]; impact?:Impact
+  reason:string; count:number; total:number; sources:Source[]; impact?:Impact; video?:VideoEvidence
 }
 interface Rules extends Auth {status:string;revision:number;items:Rule[]}
 interface Detail extends Auth {
@@ -154,7 +158,7 @@ function label(action:Action) {
 }
 function scope(rule:Rule) {
   const domain = asDomain(rule.domain)
-  return [rule.project_name || rule.project_id,rule.mission_type === 'software' ? '代码开发' : '研发办公',
+  return [rule.project_name || rule.video?.project_name || rule.project_id,rule.mission_type === 'software' ? '代码开发' : '研发办公',
     domain && domainTitles[domain]].filter(Boolean).join(' · ')
 }
 function dateText(date:string) {

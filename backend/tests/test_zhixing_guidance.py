@@ -18,7 +18,8 @@ def graph_source(monkeypatch, *, changed=False, bad_hash=False, readonly=True):
     families = catalog["families"]
     rows = {f["id"]: [[r["name"], "", "", "", "", r["constraint"], r["permission"], "演练样例排除"]
                        for r in f.pop("objects")] for f in families}
-    model = {"name": "知行图谱", "version": "2.9.8", "families": families, "governance": catalog["governance"],
+    # This fixture uses the legacy domain-data layout. 2.9 requires packed datasets.
+    model = {"name": "知行图谱", "version": "2.6.2", "families": families, "governance": catalog["governance"],
              "approval_policy": "No new execution authority; portable view excludes private data."}
     if changed:
         model["governance"].append("未经核对的定义")
@@ -51,7 +52,7 @@ def test_catalog_auth_projection_and_new_mission_replay(tmp_path, monkeypatch):
     assert context["source"] == "test"
     rule = context["zhixing"]
     assert rule["domains"] == ["project", "planning", "person", "tactics"]
-    assert rule["version"] == "2.9.8" and rule["sha256"] == view["sha256"]
+    assert rule["version"] == "2.6.2" and rule["sha256"] == view["sha256"]
     assert "外部伪造" not in rule["content"] and "定义版本" in rule["content"]
     assert first["objective"] == body["objective"] and first["status"] == "received"
     graph_source(monkeypatch, changed=True)
@@ -96,7 +97,7 @@ def test_worker_reuses_project_bound_rules_for_execution_and_evaluation(tmp_path
     pack = mission["planning_context"]
     receipt = pack["retrieval_health"]["agent_policy"]["receipt"]["project_rules_refs"][0]
     assert receipt["project_id"] == "project-a" and receipt["content_hash"] == bound["content_hash"]
-    assert receipt["provenance"]["submitted_revision"] == "2.9.8"
+    assert receipt["provenance"]["submitted_revision"] == "2.6.2"
     assert bound["sha256"] in receipt["provenance"]["submitted_source_ref"]
     planned = context.render_prompt_context(context.get_pack(pack["context_pack_id"]), max_chars=14000)
     _, execution = asyncio.run(worker._execution_context(mission, mission["steps"][0]))

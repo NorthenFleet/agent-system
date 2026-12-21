@@ -273,7 +273,7 @@ class QueriesMixin:
             events = [
                 {
                     **dict(row),
-                    "metadata": _loads(row["metadata"], {}),
+                    "metadata": self._event_metadata(row),
                 }
                 for row in conn.execute(
                     """

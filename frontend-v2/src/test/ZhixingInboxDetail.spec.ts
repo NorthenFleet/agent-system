@@ -47,6 +47,35 @@ describe('首页待确认详情',() => {
     vi.resetAllMocks()
     localStorage.removeItem('jwt_token')
   })
+  it('reviews a video candidate as a clip and keeps approval bound to its original token',async()=>{
+    const video = {title:'项目交付培训',span:'01:15–01:30',quote:'<b>核对</b>版本',sha256:'a'.repeat(64),
+      basis:'画面中展示版本核对步骤。',check:'抽查后续交付清单。',project_name:'培训项目'}
+    const candidate = {...rule,video,sources:[],count:0,total:0,project_name:'',reason:'减少版本混用'}
+    const w = await setup('candidate',{...owner,status:'ready',revision:11,items:[candidate]})
+    const evidence = w.get('.video-evidence')
+    for (const value of Object.values(video)) expect(evidence.text()).toContain(value)
+    expect(evidence.text()).toContain(candidate.reason)
+    expect(evidence.find('b').exists()).toBe(false)
+    expect(w.text()).not.toContain('0/0')
+    expect(w.find('.sources').exists()).toBe(false)
+    await w.get('.primary').trigger('click')
+    expect(w.get('.confirm').attributes('disabled')).toBeDefined()
+    expect(api.post).not.toHaveBeenCalled()
+    await w.get('input[type=checkbox]').setValue(true)
+    await w.get('.confirm').trigger('click')
+    await flushPromises()
+    expect(api.post).toHaveBeenCalledWith(base+'/rules/r/decision',
+      {action:'approve',token:rule.token,revision:11},expect.anything())
+  })
+  it('keeps the comparison and proposed revision visible alongside the original video',async()=>{
+    const model = feed('optimize')
+    if (!('items' in model)) throw new Error('missing fixture')
+    const video={title:'周报',span:'00:03',quote:'下周计划',sha256:'c'.repeat(64),basis:'跟踪',check:'复核',project_name:'示例项目'}
+    const w=await setup('optimize',{...model,items:[{...model.items[0],video,sources:[],count:0,total:0}]})
+    expect(w.get('.video-evidence').text()).toContain(video.quote)
+    expect(w.get('.impact').text()).toContain('优化后逐项复核。')
+    expect(api.post).not.toHaveBeenCalled()
+  })
   it('groups long version differences without dropping values or hiding permission headings',async()=>{
     const changes=Array.from({length:50},(_,i)=>({category:i%2?'rule':'permission',path:'项目 · 条目 '+i,before:'原文 '+i,after:'改动 '+i}))
     const w=await setup('sync',{...sync,changes})

@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import uuid
 from datetime import timedelta
-from typing import Any, Optional
+from typing import Any, Iterator, Optional
 
 from services.compensation_service import compensation_service
 from services.decision_router_service import decision_router_service
@@ -370,7 +370,11 @@ class WorkflowRuntimeMixin:
                     reservation = conn.execute('SELECT id, dispatch_id, mission_id FROM work_runs WHERE idempotency_key=? ORDER BY attempt DESC LIMIT 1', (key,)).fetchone()
                 scoped_ambiguous = bool(scoped and reservation)
                 scoped_exhausted = bool(scoped and int(step['attempt_count'] or 0) >= int(contract.get('max_attempts') or 1))
-                must_stop = uncertain_effect or scoped_ambiguous or scoped_exhausted
+                pilot = False
+                if step["task_type"] == "cluster_operation":
+                    from services import cluster_journal as journal
+                    pilot = any(r["step_id"] == step["id"] for r in journal.history(conn, step["mission_id"]))
+                must_stop = pilot or uncertain_effect or scoped_ambiguous or scoped_exhausted
                 changed = conn.execute(
                     """
                     UPDATE mission_steps
@@ -384,7 +388,12 @@ class WorkflowRuntimeMixin:
                 if changed.rowcount != 1:
                     continue
                 recovered += 1
-                if uncertain_effect:
+                if pilot:
+                    journal.interrupt(self, conn, step["mission_id"])
+                    result = {"success": False, "error": "远端执行租约过期，已停止重新派发，请核实回执。"}
+                    conn.execute("UPDATE mission_steps SET result_json=?, completed_at=? WHERE id=?",
+                                 (_json(result), now, step["id"]))
+                elif uncertain_effect:
                     # A lost receipt cannot establish whether an external write happened.
                     # Preserve uncertainty and require verification before any new execution.
                     result = compensation_service.enrich_execution_result(contract, {
@@ -427,8 +436,10 @@ class WorkflowRuntimeMixin:
         limit: int = 3,
         lease_seconds: int = 900,
         cluster_step_id: str = "",
+        remote_grant: tuple[str, str] | None = None,
     ) -> list[dict[str, Any]]:
-        now = _now()
+        if limit <= 0:
+            return []
         claimed: list[dict[str, Any]] = []
         # Cluster work is never routed into the generic LLM/OpenClaw worker.
         executors = ["openclaw"]
@@ -440,33 +451,57 @@ class WorkflowRuntimeMixin:
         lane = ("AND s.task_type='cluster_operation' AND s.executor='cluster-readonly-v1' AND s.id=?"
                 if cluster_step_id else
                 f"AND s.task_type!='cluster_operation' AND s.executor IN {generic_executors}")
+        # Filter before LIMIT and row locking. Every declared dependency must
+        # match a distinct completed step from this mission and plan.
+        # Malformed rows must neither run nor abort the scan for other missions.
+        # Use a null dependency (never matches a step) instead of an empty list.
+        if self.repository.backend == "postgresql":
+            dependencies = """json_array_elements_text(CAST(
+                CASE WHEN s.dependencies_json IS JSON ARRAY
+                     THEN s.dependencies_json ELSE '[null]' END AS json)) AS dep(value)"""
+        else:
+            dependencies = """json_each(CASE
+                WHEN NOT json_valid(s.dependencies_json) THEN '[null]'
+                WHEN json_type(s.dependencies_json)='array' THEN s.dependencies_json
+                ELSE '[null]' END) AS dep"""
+        query = self.repository.claim_query(
+            f"""
+            SELECT s.* FROM mission_steps s
+            JOIN orchestration_missions m ON m.id=s.mission_id
+            WHERE s.status='ready' AND m.status='running'
+              AND s.plan_version=m.plan_version
+              {lane}
+              AND (s.dependencies_json='[]' OR (
+                  SELECT COUNT(*)=COUNT(DISTINCT d.id)
+                  FROM {dependencies}
+                  LEFT JOIN mission_steps d ON d.id=dep.value
+                    AND d.mission_id=s.mission_id AND d.plan_version=s.plan_version
+                    AND d.status='completed'
+              ))
+            ORDER BY m.created_at, s.order_index, s.id
+            LIMIT ?
+            """,
+            table_alias="s",
+        )
+
+        def candidates(conn: Any) -> Iterator[Any]:
+            # Awaiting approval and exhausted steps leave the ready queue.
+            # Refill only vacancies, bounding extra locks and writes per poll.
+            budget = limit + 16
+            while budget > 0 and len(claimed) < limit:
+                size = min(limit - len(claimed), budget)
+                params = (cluster_step_id, size) if cluster_step_id else (size,)
+                rows = conn.execute(query, params).fetchall()
+                yield from rows
+                if cluster_step_id or len(rows) < size:
+                    return
+                budget -= len(rows)
+
         with self.connect(immediate=True) as conn:
-            candidates = conn.execute(
-                self.repository.claim_query(
-                    f"""
-                SELECT s.* FROM mission_steps s
-                JOIN orchestration_missions m ON m.id=s.mission_id
-                WHERE s.status='ready' AND m.status='running'
-                  AND s.plan_version=m.plan_version
-                  {lane}
-                ORDER BY m.created_at, s.order_index
-                LIMIT ?
-                    """,
-                    table_alias="s",
-                ),
-                (cluster_step_id, max(1, limit)) if cluster_step_id else (max(1, limit),),
-            ).fetchall()
-            for step in candidates:
-                dependencies = _loads(step["dependencies_json"], [])
-                if dependencies:
-                    placeholders = ",".join("?" for _ in dependencies)
-                    rows = conn.execute(
-                        f"SELECT id, status FROM mission_steps WHERE id IN ({placeholders})",
-                        tuple(dependencies),
-                    ).fetchall()
-                    if len(rows) != len(dependencies) or any(row["status"] != "completed" for row in rows):
-                        continue
+            for step in candidates(conn):
                 mission = self._require_mission(conn, step["mission_id"])
+                if mission["status"] != "running" or mission["plan_version"] != step["plan_version"]:
+                    continue
                 step_contract = self._serialize_step(step)
                 self._attach_plan_step_contract(conn, step_contract)
                 if cluster_step_id and step_contract.get("approval_required") is not True:
@@ -484,7 +519,11 @@ class WorkflowRuntimeMixin:
                 )
                 if not authorized:
                     continue
+                if cluster_step_id and remote_grant is not None:
+                    if remote_grant != (step_approval_id, self._step_contract_hash(step_contract)):
+                        raise InvalidMissionTransition("需要本次检查的单次授权")
                 lease_token = f"lease-{uuid.uuid4().hex}"
+                now = _now()
                 cursor = conn.execute(
                     """
                     UPDATE mission_steps
@@ -557,8 +596,6 @@ class WorkflowRuntimeMixin:
                             **({"routing_decision": routing_decision} if routing_decision else {}),
                         },
                     )
-                if len(claimed) >= max(1, limit):
-                    break
         return claimed
 
     def attach_work_run(

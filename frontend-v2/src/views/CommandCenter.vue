@@ -7,16 +7,32 @@
           <h1>擎天柱指挥中心</h1>
           <span class="live-indicator">{{ autoRefresh ? '自动更新' : '手动更新' }}</span>
         </div>
-        <p>统一任务入口 · 审批后执行 · 异步协作与反馈</p>
+        <p>项目交付与智能体执行</p>
       </div>
       <div class="header-actions">
-        <el-button type="primary" :icon="Promotion" @click="activeWorkspaceTab = 'create'">新建任务</el-button>
+        <el-button type="primary" :icon="Promotion" @click="startNewMission">新建任务</el-button>
         <el-switch v-model="autoRefresh" active-text="自动刷新" />
-        <el-button :icon="Refresh" :loading="loading" @click="refreshAll">刷新</el-button>
+        <el-button :icon="Refresh" :loading="loading" @click="refreshProjects(); refreshAll()">刷新</el-button>
       </div>
     </header>
 
-    <details class="operations-details">
+
+    <DeliveryDeck
+      :projects-open="deliveryOpen" :projects="projects" :project="deliveryProject"
+      :can-project="canProject" :failed="projectLoadError" :summary-error="deliveryError"
+      :metrics="deliveryMetrics" :open-actions="deliverySummary?.open_actions?.[deliveryProject?.id || '']"
+      :running="missionStatsLoaded ? summary.by_status?.running || 0 : undefined"
+      @projects="showDelivery" @execute="showExecution" @project="changeDeliveryProject"
+      @retry="refreshProjects" @weekly="showDelivery('all','weekly')"
+    />
+    <div v-if="deliveryOpen && !projectsLoaded" class="delivery-loading" role="status">正在读取项目与任务…</div>
+    <section v-if="canProject && projectsLoaded && (deliveryOpen || deliveryVisited)" v-show="deliveryOpen" class="delivery-wrap">
+      <ProjectWorkbench ref="deliveryBoard" embedded :projects="projects" :load-error="projectLoadError"
+        :initial-project="deliveryProject?.id" :initial-task="targetTask" :initial-view="deliveryView"
+        :initial-filter="deliveryFilter" @retry="refreshProjects" @overview="router.push('/projects')"
+        @select-project="changeDeliveryProject" @delivery-change="refreshDeliveryAfterEdit" />
+    </section>
+    <details v-show="!deliveryOpen" class="operations-details">
       <summary>查看团队统计与运行健康</summary>
     <section class="summary-strip">
       <div class="summary-item">
@@ -116,7 +132,7 @@
     </section>
 
     </details>
-    <main class="workspace">
+    <main v-show="!deliveryOpen" class="workspace">
       <aside class="mission-column">
         <div class="panel-heading workbench-heading">
           <div>
@@ -168,7 +184,7 @@
         </div>
         <div class="mission-list">
           <button
-            v-for="item in workbenchItems"
+            v-for="item in workbenchRows"
             :key="item.mission_id"
             class="mission-item"
             :class="{ selected: item.mission_id === selectedMissionId }"
@@ -178,7 +194,7 @@
               <span class="status-dot" :class="statusTone(item.mission_status)"></span>
               <strong>{{ item.mission_title }}</strong>
               <el-tag size="small" effect="plain" :type="tagType(item.mission_status)">
-                {{ statusLabel(item.mission_status) }}
+                {{ item.execution_label || statusLabel(item.mission_status) }}
               </el-tag>
             </div>
             <div class="mission-meta stacked-meta">
@@ -192,23 +208,29 @@
               </span>
               <span>
                 <b>执行智能体</b>
-                {{ item.current_agent_name }}
+                {{ item.current_agent_name || item.current_agent_id || '未分配' }}
               </span>
-              <span>
+              <span v-if="item.active_step">
                 <b>当前步骤</b>
-                {{ item.active_step?.title || '等待擎天柱规划' }}
+                {{ item.active_step.title }}
               </span>
               <span>{{ formatTime(item.updated_at) }}</span>
             </div>
-            <div v-if="item.waiting_reason" class="waiting-reason">{{ compactText(item.waiting_reason, 80) }}</div>
-            <div class="mission-progress">
+            <div v-if="item.waiting_reason" class="waiting-reason" :title="item.waiting_reason">{{ compactText(item.waiting_reason, 80) }}</div>
+            <div v-for="record in item.remote_executions" :key="record.request_id" class="remote-brief">
+              <strong>{{ record.node_id }} · {{ record.label || record.status }}</strong>
+              <span>#{{ record.sequence }} · {{ formatTime(record.updated_at) }}</span>
+              <span>执行结果 {{ remoteState(record.remote_outcome) }} · 停止状态 {{ remoteState(record.stop_status) }}</span>
+              <span v-if="record.summary">{{ compactText(record.summary, 72) }}</span>
+            </div>
+            <div v-if="item.measured" class="mission-progress" aria-hidden="true">
               <span
-                :style="{ width: `${item.progress}%` }"
+                :style="{ width: `${item.measured.percentage}%` }"
                 :class="{ completed: item.mission_status === 'completed' }"
               ></span>
             </div>
             <div class="workbench-foot">
-              <span>{{ item.steps_summary.completed }}/{{ item.steps_summary.total }} 步骤</span>
+              <span v-if="item.measured">已完成 {{ item.measured.fraction }} 步</span>
               <span>{{ item.linked_tasks.length }} 个总账记录</span>
             </div>
           </button>
@@ -220,6 +242,7 @@
       </aside>
 
       <section class="workspace-content">
+        <p v-if="remoteNotice" class="remote-notice" role="alert">{{ remoteNotice }}</p>
         <el-tabs v-model="activeWorkspaceTab" class="command-workshop-tabs" aria-label="指挥中心内容分区" @tab-change="revealWorkspace">
         <el-tab-pane label="任务执行" name="workshop">
         <section v-show="activeWorkspaceTab === 'workshop'" class="workspace-pane mission-detail" data-workspace-panel="workshop" aria-label="任务执行">
@@ -254,6 +277,7 @@
             <strong>计划待批准</strong>
           </div>
           <p>{{ selectedMission.plan?.summary }}</p>
+          <p v-if="isRemotePlan">{{ remoteBlock || '批准计划后，还需单独批准步骤，再手动执行只读检查。' }}</p>
           <el-input
             v-model="decisionComment"
             type="textarea"
@@ -262,8 +286,8 @@
           />
           <div class="action-buttons">
             <el-button :loading="actionLoading" @click="rejectSelected">驳回重规划</el-button>
-            <el-button type="primary" :loading="actionLoading" @click="approveSelected">
-              批准并执行
+            <el-button type="primary" :loading="actionLoading" :disabled="isRemotePlan && !!remoteBlock" @click="approveSelected">
+              {{ isRemotePlan ? '批准计划' : '批准并执行' }}
             </el-button>
           </div>
         </section>
@@ -343,6 +367,19 @@
             查看知行图谱中的执行结果与验收证据 ↗
           </a>
 
+          <div v-if="missionLinks.length" class="mission-links">
+            <button v-for="link in missionLinks" :key="link.project_id + '/' + link.task_id"
+              type="button" @click="showDelivery('all','followup',link.project_id,link.task_id)">
+              返回项目任务 · {{ link.title }}{{ link.owner ? ' · ' + link.owner : '' }} ↗
+            </button>
+          </div>
+          <div v-else-if="canProject && selectedMission.project_id && projects.some(p=>p.id===selectedMission?.project_id)" class="mission-links">
+            <button type="button" @click="showDelivery('all','followup',selectedMission.project_id)">查看所属项目 ↗</button>
+            <small>{{ deliveryError ? '任务关联暂不可用' : deliverySummary ? '未关联具体项目任务，可在项目跟进中核对并关联' : '正在核对关联' }}</small>
+          </div>
+          <GuidanceEvidence v-if="auth.token && activeWorkspaceTab==='workshop' && !deliveryOpen"
+            :mission-id="selectedMission.id" :plan-version="selectedMission.plan_version" :project-id="selectedMission.project_id" />
+
           <section id="mission-governance" class="governance-overview" aria-label="规范业务流进度">
             <div class="section-title governance-heading">
               <div>
@@ -394,7 +431,7 @@
             </div>
 
             <div class="governance-metrics">
-              <div><span>步骤</span><strong>{{ completedStepCount }}/{{ selectedMission.steps.length }}</strong></div>
+              <div><span>已完成步骤</span><strong>{{ selectedMission.steps.length ? `${completedStepCount}/${selectedMission.steps.length}` : '—' }}</strong></div>
               <div><span>产物</span><strong>{{ selectedMission.artifacts?.length || 0 }}</strong></div>
               <div><span>证据</span><strong>{{ selectedMission.evidence?.length || 0 }}</strong></div>
               <div><span>验收门禁</span><strong>{{ acceptedGateCount }}/{{ selectedMission.acceptance_gates?.length || 0 }}</strong></div>
@@ -403,14 +440,44 @@
             </div>
           </section>
 
+          <section v-if="selectedMission.remote_executions?.length" class="remote-history" aria-label="远端执行记录">
+            <h3>远端执行记录</h3>
+            <article v-for="record in selectedMission.remote_executions" :key="record.request_id" class="remote-record">
+              <header>
+                <strong>{{ record.node_id }} · {{ record.operation }}</strong>
+                <el-tag effect="plain" size="small">{{ record.label || record.status }}</el-tag>
+              </header>
+              <div class="remote-meta">
+                <span>计划 V{{ record.plan_version }}<template v-if="record.attempt > 0"> · 第 {{ record.attempt }} 次</template> · #{{ record.sequence }}</span>
+                <time :datetime="record.updated_at">{{ formatTime(record.updated_at) }}</time>
+              </div>
+              <div class="remote-outcomes">
+                <span>执行结果 <strong>{{ remoteState(record.remote_outcome) }}</strong></span>
+                <span>停止状态 <strong>{{ remoteState(record.stop_status) }}</strong></span>
+              </div>
+              <p v-if="record.summary">证据摘要　{{ record.summary }}</p>
+              <details>
+                <summary>查看请求与全部事件（{{ record.events.length }}）</summary>
+                <div>请求 {{ record.request_id }} · 步骤 {{ record.step_id }}</div>
+                <div v-if="record.run_id">运行 {{ record.run_id }}</div>
+                <ol v-if="record.events.length">
+                  <li v-for="event in record.events" :key="event.sequence">
+                    #{{ event.sequence }} · <time :datetime="event.at">{{ formatTime(event.at) }}</time> · {{ event.label }}
+                  </li>
+                </ol>
+              </details>
+            </article>
+          </section>
+
           <section v-if="selectedWorkbench" class="ledger-block">
             <div class="section-title">
               <div>
                 <strong>统一任务视图</strong>
-                <span>{{ selectedWorkbench.project_name || '未绑定项目' }} · {{ selectedWorkbench.current_agent_name }}</span>
+                <span>{{ selectedWorkbench.project_name || '未绑定项目' }} · {{ selectedWorkbench.current_agent_name || selectedWorkbench.current_agent_id || '未分配' }} · {{ selectedWorkbench.execution_label || statusLabel(selectedWorkbench.mission_status) }}</span>
               </div>
               <el-tag size="small" effect="plain">{{ selectedWorkbench.linked_tasks.length }} 个总账记录</el-tag>
             </div>
+            <div v-if="selectedWorkbench.waiting_reason" class="waiting-reason">{{ selectedWorkbench.waiting_reason }}</div>
             <div v-if="selectedWorkbench.active_step" class="current-step-card">
               <span>当前步骤</span>
               <strong>{{ selectedWorkbench.active_step.title }}</strong>
@@ -491,6 +558,13 @@
                     </el-tag>
                   </div>
                   <p>{{ step.description || '暂无说明' }}</p>
+                  <div v-if="isRemoteStep(step) && selectedMission.status === 'running' && step.status === 'ready'" class="remote-step">
+                    <strong>{{ step.input?.cluster_operation?.node_id }} · 只读系统信息</strong>
+                    <span v-if="remoteStepBlock(step)" role="status">{{ remoteStepBlock(step) }}</span>
+                    <el-button v-else size="small" type="primary" :loading="remoteBusy" @click="runRemoteStep(step)">
+                      {{ step.step_approval?.status === 'approved' ? '执行只读检查' : '申请步骤审批' }}
+                    </el-button>
+                  </div>
                   <div class="step-governance-meta">
                     <span>阶段 {{ step.phase || step.order_index }}</span>
                     <span>风险 {{ step.risk_class || step.risk_level || 'L1' }}</span>
@@ -547,7 +621,8 @@
                     <span>影响资源：{{ step.resources?.join('、') || '未声明' }}</span>
                     <span>回滚方案：{{ step.rollback_plan || '未声明' }}</span>
                     <span>合同指纹：{{ step.step_approval.contract_hash.slice(0, 12) }}</span>
-                    <div v-if="auth.isAdmin && step.step_approval.status === 'pending'" class="step-approval-actions">
+                    <p v-if="isRemoteStep(step) && remoteBlock">{{ remoteBlock }}</p>
+                    <div v-else-if="auth.isAdmin && step.step_approval.status === 'pending'" class="step-approval-actions">
                       <el-button
                         size="small"
                         :loading="stepApprovalLoadingId === step.id"
@@ -764,6 +839,7 @@
               </el-tag>
             </div>
           </div>
+          <div class="space-viewport" role="region" aria-label="智能体协作图" tabindex="0">
           <div class="space-stage">
             <div
               v-for="lane in spaceGraph?.lanes || []"
@@ -797,23 +873,25 @@
               <span class="space-avatar">{{ node.emoji || node.name.slice(0, 1) }}</span>
               <span class="space-node-body">
                 <strong>{{ node.name }}</strong>
-                <small>{{ node.role || node.agent_id }}</small>
+                <small>{{ node.executionLabel }}<template v-if="node.measured"> · {{ node.measured.fraction }}</template></small>
               </span>
-              <span class="space-node-progress">
-                <span :style="{ width: `${Math.max(0, Math.min(node.progress, 100))}%` }"></span>
+              <span v-if="node.measured" class="space-node-progress" aria-hidden="true">
+                <span :style="{ width: `${node.measured.percentage}%` }"></span>
               </span>
             </button>
+          </div>
           </div>
           <div class="space-inspector">
             <template v-if="selectedSpaceNode">
               <div>
                 <strong>{{ selectedSpaceNode.name }}</strong>
-                <span>{{ selectedSpaceNode.role || selectedSpaceNode.agent_id }}</span>
+                <span>{{ selectedSpaceNode.role || selectedSpaceNode.agent_id }}<template v-if="selectedSpaceNode.measured"> · 已完成 {{ selectedSpaceNode.measured.fraction }} 步</template></span>
               </div>
               <el-tag size="small" effect="plain" :type="spaceTagType(selectedSpaceNode.status)">
-                {{ spaceStatusLabel(selectedSpaceNode.status) }}
+                {{ selectedSpaceNode.executionLabel }}
               </el-tag>
-              <p>{{ selectedSpaceNode.current_task || (selectedSpaceNode.is_commander ? '负责拆分、分工、协同、验收与汇报' : '等待擎天柱分配任务') }}</p>
+              <p v-if="selectedSpaceNode.current_task">{{ selectedSpaceNode.current_task }}</p>
+              <p v-if="selectedSpaceNode.waiting_reason">{{ selectedSpaceNode.waiting_reason }}</p>
               <small>
                 {{ selectedSpaceNode.is_commander ? '用户只通过擎天柱下达任务' : '该智能体仅接受擎天柱或上级编排调度' }}
               </small>
@@ -831,6 +909,7 @@
               <span><b>{{ agentStatusSummary.working }}</b> 工作中</span>
               <span><b>{{ agentStatusSummary.assigned }}</b> 已分配</span>
               <span><b>{{ agentStatusSummary.blocked }}</b> 阻塞</span>
+              <span v-if="agentStatusSummary.completed"><b>{{ agentStatusSummary.completed }}</b> 已完成</span>
               <span><b>{{ agentStatusSummary.idle }}</b> 待命</span>
             </div>
           </header>
@@ -840,7 +919,7 @@
               <span role="columnheader">状态</span>
               <span role="columnheader">当前任务</span>
               <span role="columnheader">项目</span>
-              <span role="columnheader">进度</span>
+              <span role="columnheader">已完成步骤</span>
               <span role="columnheader">更新时间</span>
             </div>
             <button
@@ -861,21 +940,26 @@
               </span>
               <span role="cell">
                 <el-tag size="small" effect="plain" :type="spaceTagType(row.node.status)">
-                  {{ spaceStatusLabel(row.node.status) }}
+                  {{ row.node.executionLabel }}
                 </el-tag>
               </span>
               <span class="agent-cell task" role="cell" :title="row.currentTask">
-                {{ row.currentTask || (row.node.is_commander ? '统筹待接入任务' : '等待调度') }}
+                {{ row.currentTask || '—' }}
+                <small v-if="row.node.waiting_reason">{{ row.node.waiting_reason }}</small>
                 <small v-if="row.activeMissionCount > 1">关联 {{ row.activeMissionCount }} 项</small>
               </span>
               <span class="agent-cell project" role="cell" :title="row.projectName">{{ row.projectName }}</span>
               <span class="agent-progress-cell" role="cell">
-                <el-progress
-                  :percentage="Math.max(0, Math.min(row.node.progress, 100))"
-                  :stroke-width="5"
-                  :show-text="false"
-                />
-                <small>{{ Math.max(0, Math.min(row.node.progress, 100)) }}%</small>
+                <template v-if="row.node.measured">
+                  <el-progress
+                    :percentage="row.node.measured.percentage"
+                    :stroke-width="5"
+                    :show-text="false"
+                    :aria-label="`${row.node.name}已完成步骤`"
+                  />
+                  <small>{{ row.node.measured.fraction }} 步</small>
+                </template>
+                <small v-else>—</small>
               </span>
               <span class="agent-cell time" role="cell">{{ formatTime(row.updatedAt) || '-' }}</span>
             </button>
@@ -1104,6 +1188,25 @@
           <el-button v-if="!draft.pending.value" :disabled="creating" @click="draft.discard(); submissionNotice = ''">清空草稿</el-button>
         </section>
 
+        <section class="action-panel remote-plan" aria-label="远端只读检查">
+          <div class="action-heading">
+            <el-icon><Connection /></el-icon>
+            <strong>远端只读检查</strong>
+          </div>
+          <p>仅读取节点系统信息（host.info）。创建计划后，需分别批准计划和步骤，再手动执行。</p>
+          <p v-if="remoteBlock" role="status">{{ remoteBlock }}</p>
+          <template v-else>
+            <p v-if="!remoteAccess?.nodes.length">尚无已登记的节点。</p>
+            <div v-for="node in remoteAccess?.nodes" :key="node.node_id" class="remote-node">
+              <strong>{{ node.node_id }}</strong>
+              <span v-if="nodeBlock(node)">{{ nodeBlock(node) }}</span>
+              <el-button v-else size="small" type="primary" plain :disabled="remoteBusy" @click="createRemotePlan(node)">
+                创建检查计划
+              </el-button>
+            </div>
+          </template>
+        </section>
+
         </section>
         </el-tab-pane>
         </el-tabs>
@@ -1113,8 +1216,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { defineAsyncComponent, computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import DeliveryDeck from '@/components/DeliveryDeck.vue'
+import { defaultProject, useDeliveryOverview, type DeliveryFilter } from '@/composables/useDeliveryOverview'
 import {
   ChatLineRound,
   Check,
@@ -1139,6 +1244,11 @@ import {
   approveCommandCenterMemoryCandidate,
   cancelCommandCenterMission,
   createCommandCenterMission,
+  getRemoteExecutionAccess,
+  planRemoteExecution,
+  executeRemoteStep,
+  type RemoteExecutionAccess,
+  type RemoteNode,
   getCommandCenterAgentSpace,
   getCommandCenterMission,
   getCommandCenterProductionHealth,
@@ -1162,6 +1272,7 @@ import {
   type CommandCenterSpaceEdge,
   type CommandCenterSpaceNode,
   type CommandCenterStep,
+  type CommandCenterStepsSummary,
   type CommandCenterSummary,
   type CommandCenterWorkbenchItem
 } from '@/api/commandCenter'
@@ -1236,6 +1347,12 @@ const spaceGraph = ref<CommandCenterAgentSpace>()
 const selectedSpaceNodeId = ref('optimus')
 const selectedMissionId = ref('')
 const selectedMission = ref<CommandCenterMission>()
+const remoteAccess = ref<RemoteExecutionAccess>()
+const remoteAccessFailed = ref(false)
+const remoteBusy = ref(false)
+const remoteNotice = ref('')
+let checkingRemote = false
+let pendingPlan: { request_id: string; node_id: string; tailscale_id: string } | undefined
 const productionHealth = ref<CommandCenterProductionHealth>()
 const decisionComment = ref('')
 const feedbackText = ref('')
@@ -1326,6 +1443,16 @@ const projectSummary = computed(() => ({
   document: projects.value.filter(project => projectType(project) === 'document').length,
   active: projects.value.filter(project => !['completed', 'archived', 'cancelled'].includes(String(project.status || ''))).length
 }))
+// Older servers sent estimates in progress. Only step counts measure completed work.
+function measuredSteps(summary?: CommandCenterStepsSummary) {
+  if (!summary) return null
+  const { total, completed } = summary
+  if (!Number.isInteger(total) || total <= 0 || !Number.isInteger(completed) || completed < 0 || completed > total) return null
+  return { fraction: `${completed}/${total}`, percentage: completed / total * 100 }
+}
+const workbenchRows = computed(() =>
+  workbenchItems.value.map(item => ({ ...item, measured: measuredSteps(item.steps_summary) }))
+)
 const selectedWorkbench = computed(() =>
   workbenchItems.value.find(item => item.mission_id === selectedMissionId.value)
 )
@@ -1346,7 +1473,11 @@ const acceptedGateCount = computed(() =>
 const unresolvedCompensationCount = computed(() =>
   selectedMission.value?.compensations?.filter(item => item.status !== 'completed' && item.status !== 'cancelled').length || 0
 )
-const spaceNodes = computed(() => spaceGraph.value?.nodes || [])
+const spaceNodes = computed(() => (spaceGraph.value?.nodes || []).map(node => ({
+  ...node,
+  executionLabel: node.execution_label || spaceStatusLabel(node.status),
+  measured: measuredSteps(node.steps_summary)
+})))
 const spaceNodeMap = computed(() =>
   new Map(spaceNodes.value.map(node => [node.id, node]))
 )
@@ -1398,7 +1529,9 @@ const agentStatusRows = computed(() => {
       return {
         node,
         mission,
-        currentTask: node.current_task || mission?.active_step?.title || mission?.mission_title || '',
+        currentTask: node.current_task || (mission?.active_step?.agent_id === node.agent_id
+          ? mission.active_step.title
+          : mission?.mission_title) || '',
         projectName: mission?.project_name || '未绑定项目',
         updatedAt: mission?.updated_at || spaceGraph.value?.updated_at || '',
         activeMissionCount: node.active_mission_count || (mission ? 1 : 0)
@@ -1411,10 +1544,11 @@ const agentStatusRows = computed(() => {
     ))
 })
 const agentStatusSummary = computed(() => {
-  const summary = { working: 0, assigned: 0, blocked: 0, idle: 0 }
+  const summary = { working: 0, assigned: 0, blocked: 0, completed: 0, idle: 0 }
   agentStatusRows.value.forEach(row => {
     if (row.node.status === 'blocked') summary.blocked += 1
     else if (row.node.status === 'assigned') summary.assigned += 1
+    else if (row.node.status === 'completed') summary.completed += 1
     else if (['working', 'coordinating'].includes(row.node.status)) summary.working += 1
     else summary.idle += 1
   })
@@ -1432,6 +1566,153 @@ const availableProjects = computed(() =>
     (project.project_type || project.type || 'software') === newMission.mission_type
   )
 )
+
+const remoteReasons: Record<string, string> = {
+  production_login_required: '请使用正式账号登录',
+  execution_not_activated: '远端执行尚未启用',
+  dedicated_credentials_not_configured: '尚未配置专用凭据',
+  administrator_required: '仅管理员可发起远端检查',
+  restricted_account_required: '尚未确认远端专用账户的限制',
+  managed_node_required: '尚未登记受管节点',
+  remote_node_required: '请选择受管的远端执行节点',
+  identity_mismatch: '节点身份与已登记目标不一致',
+  ambiguous_identity: '无法唯一识别该节点',
+  invalid_inventory: '节点清单信息不完整',
+  tailnet_address_required: '未找到唯一的节点网络地址',
+  host_trust_invalid: '主机身份信息无效',
+  host_trust_mismatch: '主机身份与登记信息不一致',
+  identity_unconfirmed: '节点身份尚未确认',
+  network_unavailable: '节点网络不可用',
+  maintenance: '节点维护中',
+  telemetry_not_fresh: '节点监测数据已过期',
+  discovery_not_fresh: '节点发现信息已过期',
+  unsupported_os: '暂不支持该节点的操作系统',
+  credential_identity_mismatch: '节点与凭据身份不一致',
+  unsafe_credential_files: '凭据文件未通过安全检查'
+}
+
+function blockerText(blockers: string[]) {
+  return blockers.map(code => remoteReasons[code] || '未通过远端检查条件').join('，')
+}
+
+function remoteState(value: string) {
+  const labels: Record<string, string> = {
+    succeeded: '成功', completed: '已完成', failed: '失败', pending: '待确认', running: '运行中',
+    unknown: '未确认', stop_unknown: '停止未确认', not_requested: '未请求停止',
+    none: '未请求停止', not_sent: '未派发',
+    requested: '已请求停止', stopped: '已停止', confirmed: '已确认', not_applicable: '不适用'
+  }
+  return labels[value] || value || '暂无记录'
+}
+
+const remoteBlock = computed(() => {
+  if (!auth.isAdmin) return remoteReasons.administrator_required
+  if (remoteAccessFailed.value) return '无法获取远端检查权限，请刷新后再核对。'
+  if (!remoteAccess.value) return '正在核对远端检查权限…'
+  if (remoteAccess.value.blockers.length) return blockerText(remoteAccess.value.blockers)
+  if (auth.authMode === 'development') return remoteReasons.production_login_required
+  if (!remoteAccess.value.enabled) {
+    const reasons = new Set(remoteAccess.value.nodes.flatMap(node => node.blockers))
+    return reasons.size ? blockerText([...reasons]) : '当前没有可用的远端节点。'
+  }
+  return ''
+})
+
+function nodeBlock(node: RemoteNode) {
+  if (node.blockers.length) return blockerText(node.blockers)
+  if (!node.node_id || !node.tailscale_id) return '节点身份尚未确认'
+  return node.eligible ? '' : '节点暂不可用'
+}
+
+function isRemoteStep(step: CommandCenterStep) {
+  return step.task_type === 'cluster_operation' && step.executor === 'cluster-readonly-v1'
+}
+const isRemotePlan = computed(() => selectedMission.value?.steps.some(isRemoteStep) === true)
+
+function remoteStepBlock(step: CommandCenterStep) {
+  if (remoteBlock.value) return remoteBlock.value
+  const mission = selectedMission.value
+  const target = step.input?.cluster_operation
+  if (!mission || mission.id !== selectedMissionId.value || mission.status !== 'running' ||
+      mission.approval_status !== 'approved' || step.mission_id !== mission.id ||
+      step.plan_version !== mission.plan_version || step.status !== 'ready' || !isRemoteStep(step) ||
+      step.approval_required !== true || step.side_effect !== false || target?.operation !== 'host.info') {
+    return '请核对当前计划和只读步骤。'
+  }
+  const node = remoteAccess.value?.nodes.find(item => item.node_id === target.node_id)
+  if (!node || node.tailscale_id !== target.tailscale_id) return '节点身份与原计划不一致，请重新核对。'
+  if (nodeBlock(node)) return nodeBlock(node)
+  // Registration is persisted before approval. Only this exact request can
+  // proceed, and only while it has no dispatch or outcome on record.
+  if (mission.remote_executions?.some(record => record.step_id === step.id && (
+    record.status !== 'registered' || record.request_id !== target.request_id ||
+    record.node_id !== target.node_id || record.operation !== target.operation ||
+    record.plan_version !== mission.plan_version || !!record.run_id
+  ))) return '已有远端执行记录，请先核对结果。'
+  const grant = step.step_approval
+  if (grant && (grant.status !== 'approved' || grant.consumed || grant.consumed_at ||
+      typeof grant.id !== 'string' || !grant.id.trim() || !/^[a-f0-9]{64}$/.test(grant.contract_hash) ||
+      grant.mission_id !== mission.id || grant.plan_version !== mission.plan_version || grant.step_id !== step.id ||
+      !(Date.parse(grant.expires_at) > Date.now()))) return '请先核对步骤授权及有效期。'
+  return ''
+}
+
+async function refreshRemoteAccess() {
+  if (!auth.isAdmin || checkingRemote) return
+  checkingRemote = true
+  try {
+    const data = await getRemoteExecutionAccess()
+    if (!Array.isArray(data?.nodes) || !Array.isArray(data?.blockers)) throw new Error('invalid_remote_access')
+    remoteAccess.value = data
+    remoteAccessFailed.value = false
+  } catch {
+    remoteAccess.value = undefined
+    remoteAccessFailed.value = true
+  } finally {
+    checkingRemote = false
+  }
+}
+
+async function createRemotePlan(node: RemoteNode) {
+  if (remoteBusy.value || remoteBlock.value || nodeBlock(node)) return
+  remoteBusy.value = true
+  remoteNotice.value = ''
+  try {
+    if (!pendingPlan || pendingPlan.node_id !== node.node_id || pendingPlan.tailscale_id !== node.tailscale_id) {
+      const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('')
+      pendingPlan = { request_id: 'remote-' + id, node_id: node.node_id, tailscale_id: node.tailscale_id }
+    }
+    const mission = await planRemoteExecution(pendingPlan)
+    pendingPlan = undefined
+    selectedMissionId.value = mission.id
+    selectedMission.value = mission
+    decisionComment.value = ''
+    activeWorkspaceTab.value = 'workshop'
+    await revealWorkspace()
+  } catch {
+    remoteNotice.value = '计划提交结果未确认。请先核对任务列表，重试同一节点将复用本次请求。'
+  } finally {
+    remoteBusy.value = false
+  }
+}
+
+async function runRemoteStep(step: CommandCenterStep) {
+  if (remoteBusy.value || remoteStepBlock(step)) return
+  remoteBusy.value = true
+  remoteNotice.value = ''
+  try {
+    // Bind the click to the approval shown here. A request for approval
+    // remains an empty request even if it arrives after a later approval.
+    const grant = step.step_approval
+    const mission = await executeRemoteStep(step.mission_id, step.id,
+      grant ? { approval_id: grant.id, contract_hash: grant.contract_hash } : {})
+    if (selectedMissionId.value === mission.id) selectedMission.value = mission
+  } catch {
+    remoteNotice.value = '未能确认本次请求的结果，请刷新任务并核对审批及执行记录。'
+  } finally {
+    remoteBusy.value = false
+  }
+}
 
 function statusLabel(status: string) {
   const labels: Record<string, string> = {
@@ -1517,6 +1798,7 @@ function tagType(status: string): 'success' | 'warning' | 'danger' | 'info' | 'p
 
 function taskTypeLabel(type: string) {
   const labels: Record<string, string> = {
+    cluster_operation: '节点检查',
     architecture: '架构',
     backend: '后端',
     frontend: '前端',
@@ -1847,7 +2129,9 @@ async function refreshSelected() {
     selectedMission.value = undefined
     return
   }
-  selectedMission.value = await getCommandCenterMission(selectedMissionId.value)
+  const requestedId = selectedMissionId.value
+  const result = await getCommandCenterMission(requestedId)
+  if (selectedMissionId.value === requestedId) selectedMission.value = result
 }
 
 async function refreshSpace() {
@@ -1879,13 +2163,108 @@ async function refreshRoutedMessages() {
   routedMessages.value = data.messages
 }
 
-async function refreshProjects() {
-  const data = await getProjects()
-  projects.value = data.projects
+const router = useRouter()
+const ProjectWorkbench = defineAsyncComponent(() => import('@/components/ProjectWorkbench.vue'))
+const GuidanceEvidence = defineAsyncComponent(() => import('@/components/GuidanceEvidence.vue'))
+const canProject = computed(() => auth.isAdmin || !!auth.canAccessModule?.('projects'))
+const deliveryBoard = ref<{ focusFilter:(filter:string)=>void; focusView:(view:string)=>void }>()
+const queryString = (key:string) => typeof route.query[key] === 'string' ? String(route.query[key]) : ''
+function readDeliveryView(): DeliveryView {
+  const view = queryString('view')
+  return view === 'weekly' || view === 'gantt' ? view : 'followup'
 }
+function readDeliveryFilter(): DeliveryFilter {
+  const filter = queryString('filter')
+  return filter === 'follow' || filter === 'risk' || filter === 'review' || filter === 'incomplete' ? filter : 'all'
+}
+type DeliveryView = 'followup' | 'weekly' | 'gantt'
+const currentProjectId = ref(queryString('project_id'))
+const targetTask = ref(queryString('task_id'))
+const deliveryOpen = ref(canProject.value && queryString('view') !== '' && !queryString('mission_id'))
+const deliveryVisited = ref(deliveryOpen.value)
+const deliveryView = ref<DeliveryView>(readDeliveryView())
+const deliveryFilter = ref<DeliveryFilter>(readDeliveryFilter())
+const projectLoadError = ref(false)
+const projectsLoaded = ref(false)
+const missionStatsLoaded = ref(false)
+const deliveryProject = computed(() => projects.value.find(p => p.id === currentProjectId.value) || defaultProject(projects.value))
+const { data: deliverySummary, metrics: deliveryMetrics, error: deliveryError, readDelivery } = useDeliveryOverview(deliveryProject)
+const missionLinks = computed(() => {
+  const m = selectedMission.value
+  if (!m || !canProject.value) return []
+  return (deliverySummary.value?.tasks || [])
+    .filter(t => t.mission_ids?.includes(m.id) && (!m.project_id || m.project_id === t.project_id))
+    .map(t => ({...t, title:projects.value.find(p => p.id === t.project_id)?.tasks?.find(task => task.id === t.task_id)?.title || t.task_id }))
+})
+let projectRead = 0
+let nextProjectsRefresh = 0
+async function refreshProjects() {
+  if (!canProject.value) { projectsLoaded.value = true; return }
+  const id = ++projectRead
+  nextProjectsRefresh = Date.now() + 60000
+  try {
+    const [data] = await Promise.all([getProjects(), auth.token ? readDelivery(true) : Promise.resolve()])
+    if (id !== projectRead) return
+    projects.value = data.projects
+    projectLoadError.value = false
+    if (!currentProjectId.value) currentProjectId.value = deliveryProject.value?.id || ''
+  } catch {
+    if (id === projectRead) projectLoadError.value = true
+  } finally {
+    if (id === projectRead) projectsLoaded.value = true
+  }
+}
+function refreshDeliveryAfterEdit() {
+  void readDelivery(true)
+}
+function changeDeliveryProject(id:string) {
+  if (id === currentProjectId.value) return
+  currentProjectId.value = id
+  targetTask.value = ''
+}
+async function showDelivery(filter:DeliveryFilter='all', view:DeliveryView='followup', projectId?:string, taskId='') {
+  if (!canProject.value) return
+  if (projectId) changeDeliveryProject(projectId)
+  targetTask.value = taskId
+  deliveryView.value = view
+  deliveryFilter.value = filter
+  deliveryOpen.value = true
+  deliveryVisited.value = true
+  if (Date.now() >= nextProjectsRefresh) void refreshProjects()
+  await nextTick()
+  if (!taskId && view === 'followup') deliveryBoard.value?.focusFilter(filter)
+  if (!taskId && view !== 'followup') deliveryBoard.value?.focusView(view)
+  document.querySelector('.delivery-deck')?.scrollIntoView?.({ block:'nearest' })
+}
+async function showExecution(running = false) {
+  deliveryOpen.value = false
+  activeWorkspaceTab.value = 'workshop'
+  if (running) {
+    statusFilter.value = 'running'
+    projectFilter.value = missionTypeFilter.value = agentFilter.value = sourceFilter.value = workbenchSearch.value = ''
+    await refreshMissions()
+  }
+}
+function startNewMission() {
+  deliveryOpen.value = false
+  activeWorkspaceTab.value = 'create'
+}
+watch(() => route.fullPath, () => {
+  if (route.path !== '/command-center') return
+  const mission = queryString('mission_id')
+  if (mission) {
+    deliveryOpen.value = false
+    void selectMission(mission)
+  } else if (queryString('view')) {
+    void showDelivery(readDeliveryFilter(),readDeliveryView(),queryString('project_id'),queryString('task_id'))
+  }
+})
+
 
 async function refreshAll(silent = false) {
   if (!silent) loading.value = true
+  void refreshRemoteAccess()
+  if (autoRefresh.value && Date.now() >= nextProjectsRefresh && !document.hidden) void refreshProjects()
   try {
     const productionHealthRequest = auth.isAdmin
       ? getCommandCenterProductionHealth().catch(() => undefined)
@@ -1898,6 +2277,7 @@ async function refreshAll(silent = false) {
       refreshRoutedMessages()
     ])
     Object.assign(summary, summaryData)
+    missionStatsLoaded.value = true
     productionHealth.value = healthData
     await refreshSelected()
     await refreshSpace()
@@ -1957,7 +2337,7 @@ async function approveSelected() {
   try {
     await approveCommandCenterMission(selectedMission.value.id, decisionComment.value.trim())
     decisionComment.value = ''
-    ElMessage.success('计划已批准，智能体开始执行')
+    ElMessage.success(isRemotePlan.value ? '计划已批准，请核对步骤审批。' : '计划已批准，智能体开始执行')
     await refreshAll(true)
   } finally {
     actionLoading.value = false
@@ -2004,7 +2384,7 @@ async function approveStepApproval(step: CommandCenterStep) {
       step.step_approval,
       '已在指挥中心确认当前合同快照'
     )
-    ElMessage.success('步骤已授权，将在有效期内执行')
+    ElMessage.success(isRemoteStep(step) ? '步骤已授权，请在有效期内手动执行只读检查。' : '步骤已授权，将在有效期内执行')
     await refreshAll(true)
   } finally {
     stepApprovalLoadingId.value = ''
@@ -2242,8 +2622,7 @@ watch(
 )
 
 onMounted(async () => {
-  await refreshProjects()
-  await refreshAll()
+  await Promise.all([refreshProjects(), refreshAll()])
   const missionId = typeof route.query.mission_id === 'string' ? route.query.mission_id : ''
   if (missionId) await selectMission(missionId)
   refreshTimer = window.setInterval(() => {
@@ -2262,7 +2641,12 @@ onBeforeUnmount(() => {
 .lifecycle-panel { padding: 18px 22px; margin-bottom: 16px; border: 1px solid var(--el-border-color); border-radius: 12px; background: var(--el-bg-color); overflow-wrap: anywhere; }
 .lifecycle-panel p { margin: 8px 0; }
 .current-task-title { font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.operations-details { margin-bottom: 16px; }
+.operations-details { margin-bottom: 10px; }
+.delivery-loading {padding:24px;color:var(--el-text-color-secondary)}
+.delivery-wrap {min-width:0;scroll-margin-top:64px}
+.mission-links {display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
+.mission-links button {cursor:pointer;white-space:normal;text-align:left;border:1px solid var(--el-border-color-light);color:var(--view-color,#4058cf);background:var(--el-fill-color-light);border-radius:7px;padding:7px 10px;font:inherit;font-size:13px}
+.mission-links small {font-size:12px;color:var(--el-text-color-secondary)}
 .operations-details summary { cursor: pointer; padding: 8px 0; color: var(--el-text-color-secondary); }
 #mission-actions { scroll-margin-top: 70px; }
 .command-center {
@@ -2677,10 +3061,12 @@ onBeforeUnmount(() => {
 .stacked-meta {
   flex-direction: column;
   gap: 3px;
+  overflow-wrap: anywhere;
 }
 
 .waiting-reason {
   margin: 0 0 7px 15px;
+  overflow-wrap: anywhere;
   color: #d29922;
   font-size: 11px;
   line-height: 1.4;
@@ -2755,8 +3141,14 @@ onBeforeUnmount(() => {
   gap: 6px;
 }
 
+.space-viewport {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
 .space-stage {
   position: relative;
+  min-width: 800px;
   height: 430px;
   overflow: hidden;
   background:
@@ -2891,6 +3283,7 @@ onBeforeUnmount(() => {
   z-index: 1;
   display: grid;
   gap: 1px;
+  min-width: 0;
   max-width: 100%;
   justify-items: center;
   text-align: center;
@@ -2910,7 +3303,9 @@ onBeforeUnmount(() => {
 
 .space-node-body small {
   color: var(--text-secondary);
-  font-size: 9px;
+  font-size: 10px;
+  white-space: normal;
+  line-height: 1.25;
 }
 
 .space-node-progress {
@@ -2970,6 +3365,7 @@ onBeforeUnmount(() => {
 .space-inspector p {
   grid-column: 1 / -1;
   margin: 0;
+  overflow-wrap: anywhere;
   line-height: 1.45;
 }
 
@@ -3023,7 +3419,7 @@ onBeforeUnmount(() => {
 
 .agent-status-row {
   display: grid;
-  grid-template-columns: minmax(140px, 1.05fr) 78px minmax(180px, 1.5fr) minmax(110px, .85fr) 80px 100px;
+  grid-template-columns: minmax(140px, 1.05fr) 104px minmax(166px, 1.5fr) minmax(100px, .85fr) 90px 100px;
   gap: 12px;
   align-items: center;
   min-width: 0;
@@ -3114,11 +3510,13 @@ onBeforeUnmount(() => {
 .agent-cell.task {
   color: var(--text-primary);
   line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .agent-progress-cell {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 32px;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 6px;
   align-items: center;
 }
@@ -4309,19 +4707,16 @@ onBeforeUnmount(() => {
   }
 
   .space-stage {
-    height: 520px;
+    height: 450px;
   }
 
   .space-node {
     width: 96px;
+    padding-inline: 3px;
   }
 
   .space-node-body strong {
     font-size: 11px;
-  }
-
-  .space-node-body small {
-    display: none;
   }
 
   .space-inspector {
@@ -4349,10 +4744,6 @@ onBeforeUnmount(() => {
   .agent-status-row > span:nth-child(6) {
     grid-column: 1 / -1;
     display: grid;
-  }
-
-  .agent-progress-cell {
-    grid-template-columns: minmax(0, 1fr) 36px;
   }
 
   .step-contract {
@@ -4428,6 +4819,39 @@ onBeforeUnmount(() => {
 }
 
 .creation-workspace { max-width: 860px; }
+.remote-plan { margin-top: 14px; border-top: 1px solid var(--line-color); border-bottom: 0; }
+.remote-notice { margin: 12px; padding: 10px; color: var(--el-color-warning); font-size: 13px; }
+.remote-brief, .remote-record {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: var(--view-color-soft);
+  border-radius: 8px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.remote-history { margin: 16px 0; }
+.remote-history h3 { margin: 0; font-size: 15px; }
+.remote-record { border: 1px solid var(--line-color); padding: 14px; gap: 10px; }
+.remote-brief strong, .remote-record strong { color: var(--el-text-color-primary); }
+.remote-record > header, .remote-meta, .remote-node, .remote-step, .remote-outcomes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.remote-record > header { font-size: 14px; }
+.remote-record p, .remote-record ol { margin: 0; }
+.remote-record ol { padding: 0; list-style: none; }
+.remote-record summary { cursor: pointer; color: var(--view-color); }
+.remote-outcomes { justify-content: flex-start; column-gap: 22px; }
+.remote-node, .remote-step { padding: 10px 0; font-size: 13px; }
+.remote-node + .remote-node { border-top: 1px solid var(--line-color); }
+.remote-node span, .remote-step span { color: var(--text-secondary); }
 .creation-workspace .command-panel { border-bottom: 0; }
 .creation-workspace .command-panel > .el-button { max-width: 360px; display: block; margin-top: 10px; }
 .creation-workspace :deep(.el-select) { width: 100%; }

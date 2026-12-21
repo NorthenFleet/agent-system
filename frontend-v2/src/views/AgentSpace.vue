@@ -9,6 +9,12 @@
         <span>OpenClaw</span>
       </button>
       <div class="header-actions">
+        <router-link v-if="inbox?.available" class="inbox-entry library-entry" to="/zhixing-videos">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 3h12"/><rect x="3" y="7" width="18" height="14" rx="3"/><path d="m10 11 5 3-5 3z" fill="currentColor"/>
+          </svg>
+          视频知识库
+        </router-link>
         <button v-if="inbox?.available" class="inbox-entry" type="button" aria-haspopup="dialog"
                 :title="inbox.problem ? '部分事项暂时无法读取，点击查看' : '查看知行图谱变更和规则建议'"
                 @click="inbox.open()">
@@ -82,6 +88,14 @@
         <span class="workspace-progress"><i></i>{{ activeMissionCount }} 项任务进行中</span>
       </div>
 
+      <nav class="delivery-links" aria-label="项目交付与执行">
+        <router-link v-for="entry in deliveryLinks" :key="entry.view"
+          :to="{path:'/command-center', query:{view:entry.view,project_id:projectId || undefined}}">
+          {{ entry.title }} <span aria-hidden="true">↗</span>
+        </router-link>
+        <router-link to="/command-center">任务执行 <span aria-hidden="true">↗</span></router-link>
+      </nav>
+
       <div class="suggestion-area">
         <p>快速开始</p>
         <div class="suggestions">
@@ -123,6 +137,12 @@ const activeMissionCount = ref(0)
 const modes: Array<{ value: MissionMode; label: string }> = [
   { value: 'software', label: '代码开发' },
   { value: 'document', label: '研发办公' }
+]
+
+const deliveryLinks = [
+  {view:'followup', title:'项目跟进'},
+  {view:'weekly', title:'周报与复盘'},
+  {view:'gantt', title:'进度甘特图'}
 ]
 
 const suggestions = [
@@ -241,6 +261,7 @@ onMounted(loadSpace)
 .header-actions { display: flex; gap: 12px; align-items: center; }
 .inbox-entry {display:inline-flex;align-items:center;gap:7px;padding:7px 11px;color:#ede8ff;background:#9071df24;border:1px solid #bda4fe52;border-radius:11px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
 .inbox-entry:hover,.inbox-entry:focus-visible {background:#a08bea45}
+.library-entry {text-decoration:none;background:#ffffff0c;border-color:#ffffff32;min-height:36px;box-sizing:border-box}
 .inbox-entry b {font-size:12px;min-width:20px;line-height:20px;border-radius:10px;background:#e4dafa;color:#34235d}
 .inbox-entry b.new {background:#ffbb72;color:#482910;box-shadow:0 0 0 3px #ffbb721c}
 @media(max-width:420px){.header-actions {gap:6px}.inbox-entry {gap:5px;padding:6px 8px;font-size:12px}.inbox-entry svg{display:none}.brand{font-size:14px;gap:5px}}
@@ -273,4 +294,13 @@ textarea::placeholder { color: rgba(255,255,255,.42); }
 .space-footer { width: min(1080px, calc(100% - 44px)); margin: clamp(55px, 10vh, 130px) auto 16px; display: flex; justify-content: space-between; gap: 16px; color: rgba(255,255,255,.42); font-size: 12px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (max-width: 650px) { .space-header { height: 60px; padding: 0 16px; }.text-button { display: none; }.hero { width: min(100% - 26px, 940px); margin-top: 54px; }.hero-copy { margin-bottom: 23px; }.mode-switch button { min-width: 105px; }.mission-composer { margin-top: 26px; border-radius: 13px; } textarea { min-height: 120px; padding: 19px; font-size: 16px; }.composer-footer { padding-left: 14px; }.agent-control { display: none; }.control-divider { display: none; }.project-picker { max-width: calc(100vw - 122px); }.workspace-row { padding-left: 4px; padding-right: 4px; }.workspace-progress { display: none; }.suggestion-area { margin-top: 43px; }.space-footer { margin-top: 72px; font-size: 11px; }.space-footer span:last-child { display: none; } }
+@media(max-width:750px){.text-button{display:none}}
+@media(max-width:500px){.space-header{height:auto;min-height:62px;flex-wrap:wrap;gap:7px;padding:9px 12px}.header-actions{gap:6px}.header-actions .inbox-entry{font-size:12px;gap:4px;padding:6px 7px;min-height:34px}.header-actions .inbox-entry svg{display:none}.avatar-button{width:30px;height:30px}.brand{font-size:14px;gap:4px}}
+@media(max-width:345px){.brand span:last-child{display:none}}
+.delivery-links{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:20px auto 0}
+.delivery-links a{display:flex;justify-content:space-between;gap:6px;align-items:center;border-radius:9px;padding:11px 15px;border:1px solid #c9d2ff36;background:#151b31a1;color:#f2f5ff;font-size:14px;text-decoration:none}
+.delivery-links a:hover,.delivery-links a:focus-visible{border-color:#b7bafa;background:#282649}
+.delivery-links span{color:#bab8ec}
+.delivery-links + .suggestion-area{margin-top:30px}
+@media(max-width:640px){.delivery-links{grid-template-columns:repeat(2,minmax(0,1fr))}.delivery-links a{font-size:13px;padding:9px 12px}}
 </style>

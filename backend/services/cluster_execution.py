@@ -1,7 +1,4 @@
-"""Dormant controlled execution kernel, NOT wired to HTTP or a production worker.
-
-Production imports only ``execution_preparation``. Canonical step integration is
-in ``cluster_step_authority``; activation and restricted SSH identities are absent.
+"""Fixed operation transport. The opt-in pilot supplies a canonical step authority.
 An at-most-once local dispatch does not imply exactly-once remote execution.
 """
 from __future__ import annotations
@@ -202,23 +199,22 @@ async def _transport(argv, timeout_seconds, cancel, factory) -> dict:
 
 
 class ClusterExecutionAdapter:
-    """Testable service seam, intentionally not instantiated by production.
+    """Fixed SSH transport used by the authenticated, operator-enabled pilot.
 
     ``step_authority`` integrates canonical approval/fencing. The legacy
     ``authorize`` callback is an isolated test seam, not a production grant.
-    Neither path is currently instantiated in production. A future authenticated
-    caller must pass the real principal; a worker must never fabricate one.
+    The authenticated caller passes the real principal, never a worker identity.
     """
     def __init__(self, *, work_runs, snapshot_provider, login_required,
                  authorize=None, credentials=None, enabled=False,
-                 process_factory=asyncio.create_subprocess_exec, step_authority=None):
+                 process_factory=None, step_authority=None):
         self.work_runs = work_runs
         self.snapshot_provider = snapshot_provider
         self.login_required = login_required
         self.authorize = authorize
         self.credentials = credentials or {}
         self.enabled = enabled is True
-        self.process_factory = process_factory
+        self.process_factory = process_factory or asyncio.create_subprocess_exec
         self.step_authority = step_authority
         if step_authority is not None and (authorize is not None or step_authority.work_runs is not work_runs):
             raise ExecutionBlocked("ambiguous_approval_authority")

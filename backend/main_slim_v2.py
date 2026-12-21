@@ -1,5 +1,7 @@
 """Slim main.py — app init + middleware + routes + lifecycle (< 100 lines)."""
 import os
+import asyncio
+from contextlib import suppress
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -19,6 +21,7 @@ from api_registry import (
 )
 from websocket_manager import manager
 from routers._slim_helpers import _is_legacy_admin_write, require_admin_request
+from routers.project_delivery import router as delivery_router
 from routers.auth_router import router as auth_router
 from routers.scheduler_router import router as scheduler_router
 from routers.memory_router import router as memory_router
@@ -129,6 +132,7 @@ def _check_module_access(req: Request):
     return None
 
 # API routes
+app.include_router(delivery_router)
 register_api_routes(app)
 
 # Auth & Scheduler routes (explicitly registered for slim mode)
@@ -246,18 +250,28 @@ async def startup():
         print(f"[WritingCollaboration] 启动失败: {e}")
 
     start_knowledge_worker()
+    from services.project_delivery import snapshot_loop
+    app.state.delivery_snapshots = asyncio.create_task(snapshot_loop(), name="project-delivery-snapshots")
 
     if os.getenv("DISABLE_SCHEDULER", "false").lower() == "true":
         print("[Scheduler] 已禁用（DISABLE_SCHEDULER=true）")
         return
     try:
-        from services.scheduler_service import scheduler_service; import asyncio
+        from services.scheduler_service import scheduler_service
         scheduler_service.init_scheduler(asyncio.get_event_loop()); scheduler_service.load_active_tasks()
     except Exception as e: print(f"[Scheduler] 启动失败: {e}")
 
 
 @app.on_event("shutdown")
 async def shutdown():
+    snapshots = getattr(app.state, "delivery_snapshots", None)
+    if snapshots is not None:
+        snapshots.cancel()
+        try:
+            with suppress(asyncio.CancelledError):
+                await snapshots
+        except Exception as exc:
+            print(f"[ProjectDelivery] 快照服务关闭异常: {exc}")
     await stop_knowledge_worker()
     try:
         device_manager.stop_health_monitoring()

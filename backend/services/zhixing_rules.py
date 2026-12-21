@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sqlite3
 from collections import defaultdict
 from contextlib import closing
@@ -32,6 +33,10 @@ CREATE TABLE IF NOT EXISTS rule_candidates (
     revision INTEGER NOT NULL DEFAULT 0, token TEXT NOT NULL, body TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ix_rule_scope ON rule_candidates(owner, project, mode, state);
+CREATE TABLE IF NOT EXISTS video_sources (
+    id TEXT PRIMARY KEY, owner TEXT NOT NULL, project TEXT NOT NULL, mode TEXT NOT NULL,
+    token TEXT NOT NULL, body TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS rule_decisions (
     seq INTEGER PRIMARY KEY, actor TEXT NOT NULL, rule_id TEXT NOT NULL REFERENCES rule_candidates(id),
     action TEXT NOT NULL CHECK(action IN ('approve','reject','revoke')),
@@ -161,10 +166,61 @@ def proposals(records):
     return result
 
 
+VIDEO_KINDS = {"video/followup", "video/weekly", "video/review", "video/milestone", "video/general"}
+
+
+def _video_body(entry):
+    """Curated offline input only. No URL, credentials, model prompts or receipt claims."""
+    fields = {"project_id", "mission_type", "pattern", "domain", "title", "content", "reason"}
+    evidence = {"title", "sha256", "span", "quote", "basis", "check", "project_name"}
+    video = entry.get("video")
+    if (set(entry) != fields | {"video"} or not isinstance(video, dict) or set(video) != evidence
+            or not all(isinstance(s, str) and s.strip() and len(s) <= 400
+                       and "://" not in s and all(ch.isprintable() for ch in s)
+                       for s in [*(entry[k] for k in fields), *video.values()])
+            or not re.fullmatch("[0-9a-f]{64}", video["sha256"])
+            or entry["pattern"] not in VIDEO_KINDS
+            or entry["domain"] not in {"project", "planning", "person", "software", "tactics"}
+            or entry["mission_type"] not in {"software", "document"} or len(entry["content"]) > 120):
+        raise ValueError("invalid video evidence")
+    rid = _hash([OWNER,entry["project_id"],entry["mission_type"],entry["pattern"],entry["domain"],entry["content"]])
+    return dict(entry, id=rid, sources=[], count=0, total=0)
+
+
+def _videos(db):
+    cur = db.cursor()
+    cur.row_factory = sqlite3.Row
+    for row in cur.execute("SELECT * FROM video_sources WHERE owner=?", (OWNER,)):
+        body = _read(row)
+        if body != _video_body({k:v for k,v in body.items() if k not in ("id","sources","count","total")}):
+            raise RulesUnavailable()
+        yield body["id"], body
+
+
+def stage_video(db, entries, now):
+    """Stage reviewed source notes in the caller's transaction. Never replace any decision."""
+    bodies = [_video_body(entry) for entry in entries]
+    for body in bodies:
+        rid, token = body["id"], _hash(body)
+        db.execute("""INSERT INTO video_sources(id,owner,project,mode,token,body) VALUES(?,?,?,?,?,?)
+                      ON CONFLICT(id) DO NOTHING""",
+                   (rid,OWNER,body["project_id"],body["mission_type"],token,_pack(body)))
+        if db.execute("SELECT token FROM video_sources WHERE id=? AND owner=?", (rid,OWNER)).fetchone()[0] != token:
+            raise ReviewConflict()
+    _store_pending(db, now, dict(_videos(db)), prune=False)
+    impact.reconcile(db)
+
+
 def update_candidates(db, now):
     """Run in the same transaction as the receipt checkpoint. Never change a decision."""
     records = ((OWNER,json.loads(row[0])) for row in db.execute("SELECT body FROM receipts WHERE owner=?", (OWNER,)))
     pending = proposals(records)
+    pending.update(_videos(db))
+    _store_pending(db, now, pending, prune=True)
+    impact.reconcile(db)
+
+
+def _store_pending(db, now, pending, *, prune):
     known = {rid:(state,token) for rid,state,token in db.execute(
         "SELECT id,state,token FROM rule_candidates WHERE owner=?", (OWNER,))}
     for rid, body in pending.items():
@@ -175,9 +231,9 @@ def update_candidates(db, now):
                       VALUES(?,?,?,?,'pending',?,?,?) ON CONFLICT(id) DO UPDATE SET
                       token=excluded.token,body=excluded.body WHERE rule_candidates.state='pending'""",
                    (rid,OWNER,body["project_id"],body["mission_type"],now,token,_pack(body)))
-    db.executemany("DELETE FROM rule_candidates WHERE id=? AND state='pending'",
-                   ((rid,) for rid,(state,_) in known.items() if state=="pending" and rid not in pending))
-    impact.reconcile(db)
+    if prune:
+        db.executemany("DELETE FROM rule_candidates WHERE id=? AND state='pending'",
+                       ((rid,) for rid,(state,_) in known.items() if state=="pending" and rid not in pending))
 
 
 def _open(path, *, write=False):
@@ -244,6 +300,8 @@ def _record(db,body,action,revision,now):
         edges=[("guides_domain",body["domain"]),("applies_to_project",body["project_id"]),
                ("applies_to_mode",body["mission_type"])]
         edges.extend(("derived_from",f"plan:{s['mission_id']}:{s['plan_version']}") for s in body["sources"])
+        if body.get("video"):
+            edges.append(("derived_from",f"video:sha256:{body['video']['sha256']}#{body['video']['span']}"))
         db.executemany("INSERT INTO ontology_edges VALUES(?,?,?)",((rid,*pair) for pair in edges))
     elif action=="revoke":
         db.execute("DELETE FROM ontology_edges WHERE rule_id=?", (rid,))
@@ -274,7 +332,7 @@ def decide(path, source, actor, rid, action, token, revision):
             if _stamp(db)[0]!="ready":
                 raise RulesUnavailable()
             records=_source(source,row)
-            current=proposals(records).get(rid)
+            current=(dict(_videos(db)).get(rid) if body["pattern"] in VIDEO_KINDS else proposals(records).get(rid))
             if not current or _hash(current)!=token:
                 raise ReviewConflict()
         now=datetime.now(timezone.utc).isoformat()

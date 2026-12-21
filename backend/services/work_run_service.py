@@ -203,7 +203,7 @@ class WorkRunService:
     ):
         configured_url = str(
             database_url
-            or (os.getenv("WORK_RUN_DATABASE_URL", "") if db_path is None else "")
+            or (os.getenv("WORK_RUN_DATABASE_URL", "") if db_path is None and repository is None else "")
         ).strip()
         if repository is not None and (db_path is not None or configured_url):
             raise ValueError("Pass repository, db_path, or database_url, not multiple stores")

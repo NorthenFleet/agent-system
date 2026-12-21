@@ -38,6 +38,9 @@ global.ResizeObserver = ResizeObserverMock as typeof ResizeObserver
 
 // Mock Element Plus icons — Sidebar uses Monitor, List, Cpu, Grid
 vi.mock('@element-plus/icons-vue', () => ({
+  Calendar: { name: 'Calendar', render: () => null },
+  Bell: { name: 'Bell', render: () => null },
+  CircleCheck: { name: 'CircleCheck', render: () => null },
   Loading: { name: 'Loading', render: () => null },
   Monitor: { name: 'Monitor', render: () => null },
   List: { name: 'List', render: () => null },

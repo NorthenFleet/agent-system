@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+from contextlib import nullcontext
 import json
 import os
 import re
@@ -47,6 +48,7 @@ class MissionLifecycleMixin:
         reserve_planning: bool = False,
         planning_owner: str = "",
         idempotency_key: str = "",
+        _connection=None,
     ) -> dict[str, Any]:
         context_value = context or {}
         direct_type = str(
@@ -85,6 +87,7 @@ class MissionLifecycleMixin:
             user_external_id=requested_by,
             content=objective,
             external_message_id=f"ui-key-{idempotency_key}" if idempotency_key else f"ui-{uuid.uuid4().hex}",
+            _connection=_connection,
             metadata={
                 "project_id": project_id,
                 "title": title,
@@ -199,12 +202,27 @@ class MissionLifecycleMixin:
         *,
         created_by_agent_id: str = "optimus",
         _planning_binding: dict[str, Any] | None = None,
+        _remote_registration=None,
+        _connection=None,
     ) -> dict[str, Any]:
         steps = list(plan.get("steps") or []) if isinstance(plan, dict) else []
         if not steps:
             raise CommandCenterError("plan must include at least one step")
-        with self.connect(immediate=True) as conn:
+        with nullcontext(_connection) if _connection is not None else self.connect(immediate=True) as conn:
+            if _remote_registration is not None:
+                from services import cluster_journal as journal
+                key = journal.registration_key(_remote_registration[0].request_id)
+                self.repository.lock_key(conn, key)
+                registered = conn.execute(
+                    "SELECT mission_id FROM mission_events WHERE event_type=? AND event_key=?", (journal.EVENT, key)
+                ).fetchone()
+                if registered:
+                    if registered["mission_id"] != mission_id:
+                        raise InvalidMissionTransition("远程请求编号已被占用")
+                    return self._serialize_mission(conn, self._require_mission(conn, mission_id))
             mission = self._require_mission(conn, mission_id)
+            if _loads(mission["context_json"], {}).get("remote_probe"):
+                raise InvalidMissionTransition("只读检查不允许改写计划")
             if mission["status"] not in {"planning", "waiting_feedback", "failed"}:
                 raise InvalidMissionTransition(
                     f"cannot save plan while mission is {mission['status']}"
@@ -445,6 +463,9 @@ class MissionLifecycleMixin:
                 text="\n".join(lines),
                 event_key=f"plan:{mission_id}:{version}",
             )
+            if _remote_registration is not None:
+                journal.register(self, conn, mission_id, version, step_ids[1], _remote_registration)
+                updated = self._require_mission(conn, mission_id)
             self._sync_mission_ledger_safe(conn, mission_id)
             return self._serialize_mission(conn, updated)
 
@@ -661,58 +682,55 @@ class MissionLifecycleMixin:
                     _iso(),
                 ),
             )
-            self._add_event(
-                conn,
-                mission_id,
-                "feedback_received",
-                mission["status"],
-                mission["status"],
-                actor,
-                text,
-                {"message_id": message_id, "replan": replan},
+            return self._apply_feedback(
+                conn, mission, message_id=message_id, actor=actor, text=text, replan=replan,
             )
-            if mission["status"] == "waiting_feedback":
-                unresolved_compensations = conn.execute(
-                    """
-                    SELECT COUNT(*) AS count FROM mission_compensations
-                    WHERE mission_id=? AND plan_version=? AND status!='completed'
-                    """,
-                    (mission_id, mission["plan_version"]),
-                ).fetchone()["count"]
-                if unresolved_compensations:
-                    self._queue_notification(
-                        conn,
-                        mission=mission,
-                        text=(
-                            f"已收到对 {mission_id} 的反馈，但仍有 "
-                            f"{unresolved_compensations} 个副作用补偿未完成。"
-                            "完成或处理补偿前不会重试原步骤。"
-                        ),
-                        event_key=f"feedback-compensation-blocked:{message_id}",
-                    )
-                    self._sync_mission_ledger_safe(conn, mission_id)
-                    return self._serialize_mission(conn, mission)
-                failed_steps = conn.execute(
-                    """
-                    SELECT COUNT(*) AS count FROM mission_steps
-                    WHERE mission_id=? AND plan_version=? AND status='failed'
-                    """,
-                    (mission_id, mission["plan_version"]),
-                ).fetchone()["count"]
-                failed_results = conn.execute(
-                    "SELECT result_json FROM mission_steps WHERE mission_id=? AND plan_version=? AND status='failed'",
-                    (mission_id, mission["plan_version"]),
-                ).fetchall()
-                controlled_recovery = any(
-                    (_loads(row["result_json"], {}).get("recovery_control") or {}).get("requires_replan")
-                    for row in failed_results
-                )
-                if controlled_recovery:
+
+    def _apply_feedback(
+        self, conn: sqlite3.Connection, mission: sqlite3.Row, *,
+        message_id: str, actor: str, text: str, replan: bool = False, reply_to: str = "",
+    ) -> dict[str, Any]:
+        """Use the caller's transaction and already authenticated, persisted message."""
+        mission_id = mission["id"]
+        if self.repository.backend == "postgresql":
+            conn.execute("SELECT id FROM orchestration_missions WHERE id=? FOR UPDATE", (mission_id,)).fetchone()
+            mission = self._require_mission(conn, mission_id)
+        self._add_event(
+            conn, mission_id, "feedback_received", mission["status"], mission["status"],
+            actor, text, {"message_id": message_id, "replan": replan},
+        )
+        blocker = ""
+        if mission["status"] == "waiting_feedback":
+            scope = (mission_id, mission["plan_version"])
+            failed = conn.execute(
+                """SELECT id, result_json, attempt_count, work_run_id FROM mission_steps
+                   WHERE mission_id=? AND plan_version=? AND status='failed'""",
+                scope,
+            ).fetchall()
+            results = {row["id"]: _loads(row["result_json"], {}) for row in failed}
+            blocker = self._feedback_blocker(conn, scope, results)
+            if _loads(mission["context_json"], {}).get("remote_probe"):
+                blocker = "远端检查需要单独核实。如需再次执行，请新建只读检查并重新审批。"
+            if not blocker:
+                if any((r.get("recovery_control") or {}).get("requires_replan") for r in results.values()):
                     replan = True
                     if int(mission["plan_version"] or 0) >= 3:
                         raise CommandCenterError("受控修复已达到两次重新规划预算，请结束本任务并重新明确范围")
-                next_status = "dispatching" if failed_steps and not replan else "planning"
-                if failed_steps and not replan:
+                retry = bool(failed) and not replan
+                if retry:
+                    # A retry must not inherit the old gate. Keep its provenance in
+                    # the ledger without copying private result text into events.
+                    for row in failed:
+                        self._add_event(
+                            conn, mission_id, "step_retry_requested", mission["status"], mission["status"],
+                            actor, "反馈触发步骤重试，已留存上次执行摘要。",
+                            {
+                                "message_id": message_id, "step_id": row["id"],
+                                "plan_version": mission["plan_version"], "attempt": row["attempt_count"],
+                                "work_run_id": row["work_run_id"],
+                                "result_hash": hashlib.sha256(row["result_json"].encode("utf-8")).hexdigest(),
+                            },
+                        )
                     conn.execute(
                         """
                         UPDATE mission_steps
@@ -721,23 +739,49 @@ class MissionLifecycleMixin:
                             lease_expires_at=NULL, updated_at=?
                         WHERE mission_id=? AND plan_version=? AND status='failed'
                         """,
-                        (_iso(), mission_id, mission["plan_version"]),
+                        (_iso(), *scope),
                     )
                 mission = self._transition(
-                    conn,
-                    mission,
-                    next_status,
-                    actor=actor,
-                    detail="Dashboard feedback received; orchestration resumed",
+                    conn, mission, "dispatching" if retry else "planning",
+                    actor=actor, detail="User feedback received; orchestration resumed",
                 )
-            self._queue_notification(
-                conn,
-                mission=mission,
-                text=f"已收到对 {mission_id} 的反馈，擎天柱会纳入后续执行。",
-                event_key=f"feedback-ack:{message_id}",
-            )
-            self._sync_mission_ledger_safe(conn, mission_id)
-            return self._serialize_mission(conn, mission)
+        self._queue_notification(
+            conn, mission=mission, reply_to=reply_to,
+            text=(f"已收到对 {mission_id} 的反馈，{blocker}不会重试原步骤。" if blocker else
+                  f"已收到对 {mission_id} 的反馈，擎天柱会纳入后续执行。"),
+            event_key=(f"feedback-compensation-blocked:{message_id}" if blocker else f"feedback-ack:{message_id}"),
+        )
+        self._sync_mission_ledger_safe(conn, mission_id)
+        return self._serialize_mission(conn, mission)
+
+    @staticmethod
+    def _feedback_blocker(
+        conn: sqlite3.Connection, scope: tuple[str, int], results: dict[str, dict[str, Any]],
+    ) -> str:
+        pending = conn.execute(
+            """SELECT COUNT(*) AS count FROM mission_compensations
+               WHERE mission_id=? AND plan_version=? AND status!='completed'""",
+            scope,
+        ).fetchone()["count"]
+        if pending:
+            return f"仍有 {pending} 个副作用补偿未完成。"
+        # A completed verification or rollback supersedes its original receipt.
+        # If an old ledger is incomplete, the receipt still fences unsafe replay.
+        effects = {
+            (row["step_id"], row["effect_key"]): row["status"]
+            for row in conn.execute(
+                "SELECT step_id, effect_key, status FROM mission_effects WHERE mission_id=? AND plan_version=?",
+                scope,
+            ).fetchall()
+        }
+        for step_id, result in results.items():
+            for receipt in result.get("side_effects") or []:
+                effects.setdefault((step_id, receipt.get("effect_key")), receipt.get("status", "unknown"))
+        unresolved = "写入结果仍待核实。"
+        for (step_id, _), status in effects.items():
+            if status == "unknown" or (status == "applied" and step_id in results):
+                return unresolved
+        return ""
 
     def get_context_binding(
         self,
@@ -1035,6 +1079,7 @@ class MissionLifecycleMixin:
             )
         if decision not in {"approved", "rejected"}:
             raise CommandCenterError(f"invalid approval decision: {decision}")
+        remote = _loads(mission["context_json"], {}).get("remote_probe")
         next_status = "dispatching" if decision == "approved" else "planning"
         conn.execute(
             """
@@ -1058,6 +1103,8 @@ class MissionLifecycleMixin:
             """,
             (decision, mission["id"], mission["plan_version"]),
         )
+        if decision == "rejected" and remote:
+            return self._cancel_mission(conn, mission, actor=decided_by, comment=comment or "已驳回只读检查")
         if decision == "approved":
             approval_payload = {
                 "decision": "approved",
@@ -1166,6 +1213,9 @@ class MissionLifecycleMixin:
             """,
             (_iso(), mission["id"]),
         )
+        if _loads(mission["context_json"], {}).get("remote_probe"):
+            from services.cluster_journal import interrupt
+            interrupt(self, conn, mission["id"], cancelled=True)
         conn.execute(
             """
             UPDATE mission_approvals

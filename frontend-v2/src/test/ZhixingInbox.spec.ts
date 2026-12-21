@@ -34,6 +34,18 @@ beforeEach(()=>{
 afterEach(()=>{unmount?.();vi.useRealTimers();vi.resetAllMocks();localStorage.clear()})
 
 describe('首页待我确认',()=>{
+  it('shows just the video proposals on the dedicated link, keeping other items unread',async()=>{
+    const clip={...item('e','candidate'),origin:'video'}
+    api.get.mockResolvedValue(feed([...start,clip]))
+    const w=await setup('/?confirm=zhixing&source=video')
+    expect(w.findAll('.zx-row')).toHaveLength(1)
+    expect(w.get('.fixture').text()).toBe(clip.title)
+    expect(JSON.parse(localStorage.getItem('zhixing-inbox:v1:1:opened')!)).toEqual([clip.key])
+    await w.findAll('nav button')[2].trigger('click')
+    expect(w.findAll('.zx-row')).toHaveLength(2)
+    await w.findAll('nav button')[0].trigger('click')
+    expect(w.findAll('.zx-row')).toHaveLength(5)
+  })
   it('announces once across visits and shows only new fingerprints after the next poll',async()=>{
     const first=await setup()
     expect(first.get('.zx-alert').text()).toContain('新增 4 项')

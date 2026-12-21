@@ -13,6 +13,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import shlex
 import time
 from typing import Optional
@@ -126,6 +127,65 @@ class ExecutionResult:
         return f"ExecutionResult({status} {self.duration_ms}ms)"
 
 
+def _agent_args(agent_id, session_key, model=None, thinking=None):
+    params = ["agent", "--agent", agent_id]
+    if model:
+        params.extend(["--model", model])
+    if thinking:
+        params.extend(["--thinking", thinking])
+    if session_key:
+        params.extend(["--session-key", session_key])
+    return params
+
+
+async def _run_orca_if_enabled(args: list[str], prompt: str, timeout_seconds: int):
+    """Only an explicit disabled switch permits the caller to use its local path."""
+    try:
+        from services import orca_runtime
+
+        if not orca_runtime.enabled():
+            return None
+        response = await orca_runtime.run(args, prompt.encode("utf-8"), timeout_seconds)
+        if not isinstance(response.receipt, dict) or not isinstance(response.returncode, int):
+            raise ValueError("Invalid Orca receipt")
+        return response
+    except asyncio.TimeoutError:
+        raise asyncio.TimeoutError() from None
+    except Exception:
+        # The transport's exception may contain argv, a path, or private IPC data.
+        raise RuntimeError("Orca 执行失败，未切换到其他执行方式") from None
+
+
+def _orca_failure(response, profile):
+    result = ExecutionResult(success=False, error="Orca 执行失败，未切换到其他执行方式",
+                             exit_code=response.returncode)
+    result.execution_profile = {**profile, "orca": response.receipt}
+    return result
+
+
+def _verified_agent_reply(response):
+    if response.returncode != 0:
+        return False
+    try:
+        envelope = json.loads(response.stdout)
+    except (ValueError, UnicodeError):
+        return False
+    if not isinstance(envelope,dict) or envelope.get("error") or envelope.get("ok") is False:
+        return False
+    if envelope.get("status") not in (None,"ok","success","completed"):
+        return False
+    result = envelope.get("result")
+    if not isinstance(result,dict) or result.get("error") or result.get("aborted"):
+        return False
+    meta = result.get("meta") or {}
+    if not isinstance(meta,dict) or meta.get("aborted") or meta.get("error"):
+        return False
+    payloads = result.get("payloads") or []
+    if not isinstance(payloads,list) or any(not isinstance(p,dict) or p.get("isError") for p in payloads):
+        return False
+    return any(source != "stdout" for source,_ in _agent_output_candidates(response.stdout.decode()))
+
+
 class OpenClawTaskExecutor:
     """
     OpenClaw 任务执行器
@@ -231,6 +291,17 @@ class OpenClawTaskExecutor:
 
         profile = resolve_profile(args["execution_role"]) if args.get("execution_role") else None
         overrides = {"model": profile["requested_model"], "thinking": profile["requested_thinking"]} if profile and (profile["requested_model"] or profile["requested_thinking"]) else {}
+        if (args.get("execution_role") in ("planner", "worker")
+                and re.fullmatch(r"command-center-[a-zA-Z0-9._-]{1,165}", session_key)):
+            params = _agent_args(agent_id, session_key, **overrides)
+            params += ["--message-file", "-", "--json", "--timeout", str(max(30, timeout_seconds))]
+            response = await _run_orca_if_enabled(params, message, timeout_seconds)
+            if response is not None:
+                if not _verified_agent_reply(response):
+                    return _orca_failure(response, profile)
+                result = self._agent_response(response.returncode, response.stdout, b"")
+                result.execution_profile = {**profile, "orca": response.receipt}
+                return result
         # Explicit profiles never silently fall back to an incompatible HTTP path.
         try:
             result = await self._execute_via_cli(
@@ -265,13 +336,7 @@ class OpenClawTaskExecutor:
 
         命令格式: openclaw agent --agent <id> "<message>"
         """
-        cmd = openclaw_command("agent", "--agent", agent_id)
-        if model:
-            cmd.extend(["--model", model])
-        if thinking:
-            cmd.extend(["--thinking", thinking])
-        if session_key:
-            cmd.extend(["--session-key", session_key])
+        cmd = openclaw_command(*_agent_args(agent_id, session_key, model, thinking))
         cmd.extend(
             [
                 "--message",
@@ -281,7 +346,7 @@ class OpenClawTaskExecutor:
                 str(max(30, timeout_seconds)),
             ]
         )
-        logger.info(f"CLI 执行: {' '.join(cmd)}")
+        logger.info("执行 OpenClaw 智能体任务")
 
         proc = await asyncio.create_subprocess_exec(
             *cmd,
@@ -298,10 +363,14 @@ class OpenClawTaskExecutor:
             await proc.wait()
             raise
 
+        return self._agent_response(proc.returncode, stdout_bytes, stderr_bytes)
+
+    @staticmethod
+    def _agent_response(returncode: int, stdout_bytes: bytes, stderr_bytes: bytes) -> ExecutionResult:
         stdout = stdout_bytes.decode("utf-8", errors="replace").strip()
         stderr = stderr_bytes.decode("utf-8", errors="replace").strip()
 
-        success = proc.returncode == 0
+        success = returncode == 0
         candidates = _agent_output_candidates(stdout)
         output = _agent_visible_output(stdout) if stdout else stderr
         output_source = next(
@@ -313,7 +382,7 @@ class OpenClawTaskExecutor:
             success=success,
             output=output,
             error=stderr if not success else "",
-            exit_code=proc.returncode,
+            exit_code=returncode,
             output_source=output_source,
             output_candidates=[
                 {"source": source, "text": text[:12000]}

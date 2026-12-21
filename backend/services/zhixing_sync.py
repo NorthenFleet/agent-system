@@ -92,7 +92,56 @@ def _save(db,state):
     db.execute("INSERT OR REPLACE INTO guidance_state VALUES(1,?,?)",(_pack(state),guide._fingerprint(state)))
 
 
-def _extra(page,model,rows,diagrams=None):
+def _contracts(model,diagrams,datasets,add):
+    """Expose 3.1 contract terms for owner review. Case examples grant no authority."""
+    contracts, supplements, case = (datasets[k] for k in ("contracts","contract-rules","case-data"))
+    if (not isinstance(contracts,dict) or not contracts or not isinstance(supplements,dict)
+            or not isinstance(case,dict) or set(case)!={"id","title","objects","edges","scenarios","schemaVersion"}
+            or any(not isinstance(case[k],list) for k in ("objects","edges","scenarios"))):
+        raise ValueError("invalid contract tables")
+    guide._texts(case["id"],case["title"],case["schemaVersion"])
+    domains={v["id"]:v["title"] for v in model["families"]}
+    nodes={domain+"."+row[0]:row for domain in domains for row in diagrams[domain]["nodes"]}
+    if {k for k,v in nodes.items() if v[5]=="execution"}!=set(contracts):
+        raise ValueError("each action needs exactly one contract")
+    names={k:v[1] for k,v in nodes.items() if v[5]=="governance"}
+    for key,rule in supplements.items():
+        domain,_,name=key.partition(".")
+        if (not name or domain not in domains or key in nodes or not isinstance(rule,dict)
+                or set(rule)!={"name","definition","attributes","group","concept","supplemental"}
+                or rule["supplemental"] is not True or rule["group"]!="governance" or rule["concept"]!="Rule"
+                or not isinstance(rule["attributes"],list) or not rule["attributes"]):
+            raise ValueError("invalid supplemental rule")
+        guide._texts(key,rule["name"],rule["definition"],*rule["attributes"])
+        names[key]=rule["name"]
+        add(f"{domains[domain]} · 补充规则 · {names[key]}",
+            rule["definition"]+"\n字段　"+"、".join(rule["attributes"])+"\n编号　"+key)
+    labels={"trigger":"触发条件","pre":"前置条件","input":"输入","output":"输出","before":"原状态",
+            "after":"新状态","evidence":"证据","exception":"异常处理"}
+    used=set()
+    for key,action in contracts.items():
+        if (not isinstance(action,dict) or set(action)!=set(labels)|{"rules","permission","actor","target"}
+                or not isinstance(action["rules"],list) or not action["rules"]):
+            raise ValueError("invalid action contract")
+        guide._texts(key,*(v for k,v in action.items() if k!="rules"),*action["rules"])
+        domain=key.split(".")[0]
+        target=action["target"]
+        refs=action["rules"]
+        if (target not in nodes or nodes[target][5]!="semantic" or not target.startswith(domain+".")
+                or not set(refs)<=names.keys() or len(set(refs))!=len(refs)):
+            raise ValueError("invalid action references")
+        used.update(refs)
+        name=domains[domain]+" · "+nodes[key][1]
+        add("动作权限 · "+name,"操作人　"+action["actor"]+"\n授权要求　"+action["permission"])
+        details=["对象　"+nodes[target][1]+" ("+target+")","依据　"+"、".join(names[r]+" ("+r+")" for r in refs)]
+        details.extend(title+"　"+action[k] for k,title in labels.items())
+        add("动作约定 · "+name,"\n".join([key,*details]))
+    if not supplements.keys()<=used:
+        raise ValueError("unreferenced supplemental rule")
+    add("动作约定的适用范围","单独审核受控动作、授权要求和补充规则。任务使用领域指导，案例仅作演示。同步不会授予新权限。")
+
+
+def _extra(page,model,rows,diagrams=None,datasets=None):
     # Also compare governance outside the task prompt. Exclude demos, private instances and JS.
     fields={}
     def add(label,value):
@@ -115,9 +164,12 @@ def _extra(page,model,rows,diagrams=None):
         ("facet-data","本体",("title","definition","fields","example")),
         ("graph-data","领域",("definition","attributes","relations")),
     ):
-        if f'id="{block}"'.encode() not in page:
+        if datasets is not None:
+            data=datasets[block]
+        elif f'id="{block}"'.encode() not in page:
             continue
-        data=guide._json_block(page,block)
+        else:
+            data=guide._json_block(page,block)
         if block=="graph-data":
             items=((f"{domain} · {name}",value) for domain,objects in data.items() for name,value in objects.items())
         else:
@@ -127,7 +179,15 @@ def _extra(page,model,rows,diagrams=None):
                 if key in item:
                     add(f"{label} · {name} · {key}",item[key])
     if diagrams is not None:
-        add("指导来源", "五域治理定义及规则、权限、证据、核验和回写流程。沿用本人确认、纠正或删除长期画像的限制。")
+        source="五域治理定义及规则、权限、证据、核验和回写流程。沿用本人确认、纠正或删除长期画像的限制。"
+        if datasets is not None:
+            source+="采用跨域流程，同时保留独立流程的权限和核验要求。"
+            concepts={x["id"]:x["title"] for x in datasets["facet-data"]}
+            origins={f"{f['id']}.{r[0]}":f"{f['title']} · {r[1]}" for f in model["families"]
+                     for r in diagrams[f["id"]]["nodes"]}
+            for item in datasets["facet-data"]:
+                add("本体分类 · "+item["title"],item["group"])
+        add("指导来源",source)
         for family in model["families"]:
             label=family["title"]
             diagram=diagrams[family["id"]]
@@ -141,14 +201,27 @@ def _extra(page,model,rows,diagrams=None):
                     text.append("字段为"+node[9])
                 kind={"semantic":"实体","governance":"治理","property":"属性","execution":"动作"}[node[5]]
                 add(f"{label} · 补充定义（{kind}） · {node[1]}", "。".join(t.rstrip("。") for t in text))
-            for step in diagram["steps"]:
-                if step[0] not in guide.TASK_STEPS:
-                    add(f"{label} · 补充流程 · {step[1]}",step[4])
-            steps={s[0]:s[1] for s in diagram["steps"]}
-            for key,titles,title in (("links",names,"关联"),("routes",steps,"流向")):
-                for row in diagram[key]:
-                    path=f"{label} · {title} · {titles[row[0]]} → {titles[row[2]]} · {row[1]}"
-                    add(path,row[3] if key=="links" else "适用")
+            for row in diagram["links"]:
+                add(f"{label} · 关联 · {names[row[0]]} → {names[row[2]]} · {row[1]}",row[3])
+            flows=[(diagram,"补充流程","流向",guide.TASK_STEPS)]
+            if datasets is not None:
+                for key,concept in diagram["concepts"].items():
+                    add(f"{label} · 本体映射 · {names[key]}",concepts[concept])
+                for key,ref in diagram["origins"].items():
+                    add(f"{label} · 跨域来源 · {names[key]}",origins[ref])
+                flows=[(diagram,"补充流程","流向",{"policy","verify"}),
+                       (diagram["shared"],"跨域流程","跨域流向",guide.TASK_STEPS)]
+            for flow,title,route,projected in flows:
+                steps={s[0]:s[1] for s in flow["steps"]}
+                for step in flow["steps"]:
+                    if step[0] not in projected:
+                        add(f"{label} · {title} · {step[1]}",step[4])
+                    if datasets is not None:
+                        add(f"{label} · {title}关联 · {step[1]}","、".join(names[k] for k in step[3].split()))
+                for row in flow["routes"]:
+                    add(f"{label} · {route} · {steps[row[0]]} → {steps[row[2]]} · {row[1]}","适用")
+    if model.get("version") in guide.CONTRACT_VERSIONS:
+        _contracts(model,diagrams,datasets,add)
     return fields
 
 
@@ -156,13 +229,13 @@ def _source():
     health=json.loads(guide._read("/health",1024))
     if health["site"]!="zhixing-graph" or health["readonly"] is not True:
         raise PolicyMismatch()
-    page=guide._read("/",128*1024)
+    page=guide._read("/",(192 if health["version"] in guide.CONTRACT_VERSIONS else 128)*1024)
     if guide._sha(page)!=health["sha256"]:
         raise ValueError("graph checksum mismatch")
     model=guide._json_block(page,"model")
     if model.get("approval_policy")!="No new execution authority; portable view excludes private data.":
         raise PolicyMismatch()
-    catalog,model,rows,diagrams=guide._projection(page)
+    catalog,model,rows,diagrams,datasets=guide._projection(page)
     if catalog["version"]!=health["version"]:
         raise ValueError("graph version mismatch")
     for mode in guide.MODES:
@@ -170,7 +243,25 @@ def _source():
             context=guide.bind_guidance({"zhixing_focus":focus},"preview",mode,{**catalog,"status":"live"})
             if context["zhixing"]["status"]!="live":
                 raise ValueError("guidance over budget")
-    return catalog,_extra(page,model,rows,diagrams)
+    return catalog,_extra(page,model,rows,diagrams,datasets)
+
+
+def _review_value(value, titles):
+    """Format known JSON lists for comparison, keeping unknown values verbatim."""
+    if not value.startswith(("[","{")):
+        return value
+    try:
+        parsed=json.loads(value)
+    except (ValueError,RecursionError):
+        return value
+    if isinstance(parsed,dict) and set(parsed)=={"name","purpose","id","detail"}:
+        return f'{parsed["id"]} {parsed["name"]} · {parsed["purpose"]}。{parsed["detail"]}'
+    if isinstance(parsed,list) and parsed:
+        if all(isinstance(x,str) for x in parsed):
+            return "、".join(titles.get(x,x) for x in parsed)
+        if all(isinstance(pair,list) and len(pair)==2 and all(isinstance(x,str) for x in pair) for pair in parsed):
+            return "，".join(f"{titles.get(k,k)} → {titles.get(v,v)}" for k,v in parsed)
+    return value
 
 
 def compare(old,new,prev=None,extra=None):
@@ -210,25 +301,41 @@ def compare(old,new,prev=None,extra=None):
     if prev is not None and extra is not None:
         # Group changed lines only. Keep the exact earlier and later wording for the review.
         groups={}
+        titles={k:v["title"] for k,v in prior.items()}
         for key in sorted(set(prev)|set(extra)):
             a,b=prev.get(key,""),extra.get(key,"")
             if a==b:
                 continue
+            formatted=_review_value(a,titles),_review_value(b,titles)
+            if formatted[0]!=formatted[1]:
+                a,b=formatted
             parts=key.split(" · ",2)
-            if len(parts)==3 and (parts[1] in ("关联","流向","补充流程") or parts[1].startswith(("补充定义（","条目 "))):
+            path=None
+            if len(parts)==3 and parts[0]=="领域" and parts[1] in titles:
+                subject,_,attr=parts[2].rpartition(" · ")
+                kind={"definition":"实体定义","attributes":"实体属性","relations":"实体关系"}.get(attr,attr)
+                path=f"{titles[parts[1]]} · {kind}"
+            elif len(parts)==2 and parts[0] in ("本体分类","跨域关系"):
+                path,subject=parts
+            elif len(parts)==2 and parts[0] in titles:
+                path,subject=parts[1],titles[parts[0]]
+            elif len(parts)==3 and (parts[1] in ("关联","流向","补充流程","跨域流程","跨域流向",
+                    "本体映射","跨域来源","补充流程关联","跨域流程关联") or parts[1].startswith(("补充定义（","条目 "))):
                 domain,group,subject=parts
-                if domain in prior and group.startswith("条目 "):
+                if domain in prior and group.startswith("条目 ") and group[3:].isdecimal() and len(group)<9:
                     family=prior[domain] if "指导来源" in extra else next(f for f in new["families"] if f["id"]==domain)
                     idx=int(group.split()[-1])-1
                     if 0<=idx<len(family["objects"]):
                         group="代表卡片 · "+family["objects"][idx]["name"]
                     domain=family["title"]
-                before,after=groups.setdefault(f"{domain} · {group}",([],[]))
+                path=f"{domain} · {group}"
+            if path is not None:
+                before,after=groups.setdefault(path,([],[]))
                 for lines,value in ((before,a),(after,b)):
                     if value:
                         lines.append(f"{subject}：{value}")
             else:
-                change(key,a,b,"permission" if "Policy" in key or "scope" in key else "rule")
+                change(key,a,b,"permission" if "Policy" in key or "scope" in key or key.startswith("动作权限 · ") else "rule")
         for path,(before,after) in groups.items():
             change(path,"\n".join(before),"\n".join(after))
     if not changes and new["sha256"]!=old["sha256"]:

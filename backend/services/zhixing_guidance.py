@@ -59,23 +59,49 @@ def _json_block(html: bytes, key: str) -> Any:
     return _strict_json(raw)
 
 
+PACKED_BLOCKS = {"architecture", "facet-data", "graph-data", "trace-fixture", "candidate-proof"}
+CONTRACT_BLOCKS = {"contracts", "contract-rules", "case-data"}
+PACKED_BLOCKS_310 = PACKED_BLOCKS | CONTRACT_BLOCKS
+CONTRACT_VERSIONS = frozenset({"3.1.0", "3.1.1", "3.2.0"})
+DIAGRAM_FIELDS = {"nodes","links","steps","routes","focus","outcomes","feedback","staticGuide","dynamicGuide"}
+WORKFLOW_FIELDS = {"steps","routes","focus","outcomes","feedback","dynamicGuide"}
+
+
 def _archive(page):
     """2.7+ stores domain diagrams as a single bounded JSON gzip member."""
+    version = _json_block(page, "model")["version"]
+    packed_310 = version in CONTRACT_VERSIONS
+    # The extra examples in 3.1.1 and 3.2.0 increase the envelope to ~295 and ~302 kB.
+    limit = (320 if version in {"3.1.1","3.2.0"} else 256) * 1024
     value = _json_block(page, "diagram-archive")
     if not isinstance(value, str) or not 0 < len(value) <= 128 * 1024:
         raise ValueError("invalid diagram archive")
     stream = zlib.decompressobj(16 + zlib.MAX_WBITS)
     try:
-        data = stream.decompress(base64.b64decode(value, validate=True), 256 * 1024 + 1)
+        data = stream.decompress(base64.b64decode(value, validate=True), limit + 1)
     except zlib.error as exc:
         raise ValueError("invalid compressed diagrams") from exc
-    if len(data) > 256 * 1024 or not stream.eof or stream.unused_data or stream.unconsumed_tail:
+    if len(data) > limit or not stream.eof or stream.unused_data or stream.unconsumed_tail:
         raise ValueError("incomplete, oversized or ambiguous diagrams")
     payload = _strict_json(data)
-    # 2.8 adds a synthetic cross-domain walkthrough. Neither CSS nor this demo is a rule.
-    if not isinstance(payload, dict) or set(payload) not in ({"css","diagrams"}, {"css","diagrams","overview"}):
+    # 2.8 adds a walkthrough. 2.9 packs the existing JSON tables beside it.
+    # Never parse markup, CSS, executable scripts or synthetic examples as definitions.
+    if not isinstance(payload, dict) or not isinstance(payload.get("css"), str):
         raise ValueError("unknown diagram archive")
-    return payload["diagrams"]
+    if not packed_310 and set(payload) in ({"css","diagrams"}, {"css","diagrams","overview"}):
+        return payload["diagrams"], None
+    if (set(payload) != {"css","diagrams","overview","markup","datasets"}
+            or not isinstance(payload["markup"], str) or not isinstance(payload["overview"], dict)):
+        raise ValueError("unknown diagram archive")
+    datasets = payload["datasets"]
+    expected = PACKED_BLOCKS_310 if packed_310 else PACKED_BLOCKS
+    if not isinstance(datasets, dict) or set(datasets) != expected:
+        raise ValueError("unexpected packed datasets")
+    if packed_310 and not all(isinstance(datasets[k], dict) and datasets[k] for k in CONTRACT_BLOCKS):
+        raise ValueError("missing contract or case definitions")
+    if any(f'id="{name}"'.encode() in page for name in PACKED_BLOCKS_310):
+        raise ValueError("ambiguous packed and inline tables")
+    return payload["diagrams"], datasets
 
 
 def _texts(*fields):
@@ -90,9 +116,7 @@ TASK_STEPS = {"rule","policy","evidence","verify","write"}
 
 def _diagram_objects(diagram, definitions, domain):
     """Project only rule definitions, never node[6], step[5] or the illustrative outcomes."""
-    if not isinstance(diagram, dict) or set(diagram) != {
-        "nodes","links","steps","routes","focus","outcomes","feedback","staticGuide","dynamicGuide"
-    } or not isinstance(definitions, dict):
+    if not isinstance(diagram, dict) or set(diagram) != DIAGRAM_FIELDS or not isinstance(definitions, dict):
         raise ValueError("unsupported diagram")
     if not all(isinstance(diagram[k],list) and diagram[k] for k in ("nodes","links","steps","routes")):
         raise ValueError("missing diagram rows")
@@ -142,28 +166,128 @@ def _diagram_objects(diagram, definitions, domain):
     return objects
 
 
+def _packed_objects(diagrams, datasets, model):
+    """Validate packed flows against the same entity, concept and cross-domain IDs."""
+    packed_310 = model["version"] in CONTRACT_VERSIONS
+    entity_fields = {"id","definition","attributes","relations"}
+    if packed_310:
+        entity_fields.update(("draw", "slot"))
+    facets = datasets["facet-data"]
+    layers = datasets["architecture"]
+    if not isinstance(facets, list) or not isinstance(layers, list):
+        raise ValueError("invalid packed tables")
+    for entries, keys in ((facets, ("id","title","definition","fields","example","group")),
+                          (layers, ("id","name","question","text","scope","path","action"))):
+        for item in entries:
+            if not isinstance(item, dict) or set(item) != set(keys):
+                raise ValueError("unexpected definition layout")
+            _texts(*item.values())
+        if len(entries) != len({item["id"] for item in entries}):
+            raise ValueError("duplicate definition")
+    concept_ids = {x["id"] for x in facets}
+    if (concept_ids != {"ObjectType","Object","Property","LinkType","Constraint","Rule","Evidence",
+                        "Event","ActionType","Policy","Migration","View","State"}
+            or {x["id"] for x in layers} != {"record","ontology","agent"}):
+        raise ValueError("missing or unknown portable definitions")
+
+    graph = datasets["graph-data"]
+    if not all(isinstance(items,dict) for items in graph.values()):
+        raise ValueError("invalid entity table")
+    entities = {name for items in graph.values() for name in items}
+    projected = {}
+    references = []
+    ids = set()
+    for family in model["families"]:
+        domain = family["id"]
+        table, diagram = graph[domain], diagrams[domain]
+        if (not isinstance(diagram,dict) or set(diagram) != DIAGRAM_FIELDS | {"concepts","origins","shared","samples"}
+                or any(not isinstance(diagram[k],dict) for k in ("concepts","origins","shared","samples"))
+                or set(diagram["shared"]) != WORKFLOW_FIELDS
+                or set(family["objects"].split("、")) != set(table)):
+            raise ValueError("inconsistent packed domain")
+        base = {k: diagram[k] for k in DIAGRAM_FIELDS}
+        shared = {**base, **diagram["shared"]}
+        _diagram_objects(base, table, domain)
+        objects = _diagram_objects(shared, table, domain)
+        nodes = {row[0]:row for row in base["nodes"]}
+        concepts = diagram["concepts"]
+        if (set(concepts) != set(nodes) or not set(concepts.values()) <= concept_ids
+                or not diagram["origins"].keys() <= nodes.keys()
+                or not diagram["samples"].keys() <= nodes.keys()):
+            raise ValueError("unknown concept or node reference")
+        ids.update(f"{domain}.{name}" for name in nodes)
+        references.extend(diagram["origins"].values())
+        slots = set()
+        for key,row in nodes.items():
+            if row[5] == "governance" and concepts[key] not in {"Rule","Constraint","Policy"}:
+                raise ValueError("invalid governance concept")
+            if row[5] != "semantic":
+                continue
+            entity = table[row[1]]
+            if (not isinstance(entity,dict) or set(entity) != entity_fields
+                    or entity["id"] != key or not isinstance(entity["attributes"],list) or not entity["attributes"]
+                    or not isinstance(entity["relations"],list)):
+                raise ValueError("invalid entity ID or definition")
+            _texts(entity["definition"], *entity["attributes"])
+            for edge in entity["relations"]:
+                if not isinstance(edge,list) or len(edge) != 2 or edge[1] not in entities:
+                    raise ValueError("invalid entity relationship")
+                _texts(*edge)
+            if packed_310:
+                # The overview shows a subset of the relations on a 3x3 grid.
+                # Projection and review always use the full relation table.
+                slot, draw = entity["slot"], entity["draw"]
+                if (type(slot) is not int or not 0 <= slot < 9 or slot in slots
+                        or not isinstance(draw, list) or not all(isinstance(target,str) for target in draw)
+                        or len(set(draw)) != len(draw)
+                        or not set(draw) <= {edge[1] for edge in entity["relations"]}):
+                    raise ValueError("invalid overview layout")
+                slots.add(slot)
+        for workflow in (base,shared):
+            focus = workflow["focus"]
+            if not isinstance(focus,dict) or not focus.keys() <= nodes.keys() or not set(focus.values()) <= STEP_IDS:
+                raise ValueError("invalid workflow reference")
+        # The shared flow is the new default. Preserve the independent approval
+        # and verification requirements too, without copying either one's samples.
+        independent = {row[0]:row[4].rstrip("。") for row in base["steps"]}
+        for obj,key,step in ((objects[0],"permission","policy"), (objects[1],"constraint","verify")):
+            if independent[step] not in obj[key].split("。"):
+                obj[key] += "。" + independent[step]
+        projected[domain] = objects
+    if not all(isinstance(ref,str) and ref in ids for ref in references):
+        raise ValueError("missing cross-domain source")
+    return projected
+
+
 def _projection(html: bytes):
     model = _json_block(html, "model")
+    if (model["name"] != "知行图谱" or (model["version"] not in CONTRACT_VERSIONS
+            and not re.fullmatch(r"2\.\d+\.\d+", model["version"]))
+            or model["approval_policy"] != "No new execution authority; portable view excludes private data."):
+        raise ValueError("unsupported graph model")
+    datasets = None
     legacy = b'id="domain-data"' in html
     if legacy == (b'id="diagram-archive"' in html):
         raise ValueError("missing or ambiguous guidance format")
     if legacy:
         rows, diagrams = _json_block(html, "domain-data"), None
     else:
-        diagrams = _archive(html)
-        definitions = _json_block(html, "graph-data")
+        diagrams, datasets = _archive(html)
+        definitions = datasets["graph-data"] if datasets is not None else _json_block(html, "graph-data")
         if (not isinstance(diagrams, dict) or set(diagrams) != DOMAIN_IDS
                 or not isinstance(definitions, dict) or set(definitions) != DOMAIN_IDS):
             raise ValueError("incomplete diagrams")
         rows = {domain: [] for domain in DOMAIN_IDS}
-    if (model["name"] != "知行图谱" or not re.fullmatch(r"2\.\d+\.\d+", model["version"])
-            or model["approval_policy"] != "No new execution authority; portable view excludes private data."):
-        raise ValueError("unsupported graph model")
+    if (model["version"].startswith("2.9.") or model["version"] in CONTRACT_VERSIONS) and datasets is None:
+        raise ValueError("missing packed definitions")
+    packed = _packed_objects(diagrams, datasets, model) if datasets is not None else None
     families = []
     for family in model["families"]:
         item = {key: family[key] for key in ("id", "title", "focus", "question", "boundary")}
         domain = item["id"]
-        if diagrams is not None:
+        if packed is not None:
+            item["objects"] = packed[domain]
+        elif diagrams is not None:
             item["objects"] = _diagram_objects(diagrams[domain], definitions[domain], domain)
         else:
             if not isinstance(rows[domain], list) or any(not isinstance(r,list) or len(r) != 8 for r in rows[domain]):
@@ -185,7 +309,7 @@ def _projection(html: bytes):
         _texts(*(value for o in objects for value in o.values()))
     catalog = {"version": model["version"], "sha256": _sha(html),
                "families": families, "governance": model["governance"]}
-    return catalog, model, rows, diagrams
+    return catalog, model, rows, diagrams, datasets
 
 
 def project_definitions(html: bytes) -> dict:

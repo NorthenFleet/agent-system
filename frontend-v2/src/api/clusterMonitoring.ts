@@ -85,8 +85,8 @@ export interface ClusterMonitoringSnapshot {
 
 export interface ClusterExecutionPreparation {
   schema_version: 'cluster-execution-preparation.v1'
-  mode: 'preparation_only'
-  enabled: false
+  mode: 'preparation_only' | 'readonly_pilot'
+  enabled: boolean
   ledger: 'work_runs' | string
   approval_authority: 'command_center' | string
   operations: Array<{
@@ -98,7 +98,7 @@ export interface ClusterExecutionPreparation {
   blockers: string[]
   nodes: Array<{
     node_id: string
-    ready: false
+    ready: boolean
     blockers: string[]
   }>
 }

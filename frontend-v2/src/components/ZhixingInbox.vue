@@ -27,6 +27,8 @@
       <nav class="zx-nav" aria-label="按类别筛选">
         <button v-for="(name,kind) in filters" :key="kind" :aria-pressed="filter===kind"
                 type="button" :disabled="locked" @click="setFilter(kind)">{{ name }} <span>{{ total(kind) }}</span></button>
+        <button v-if="videoRows.length || filter==='video'" type="button" :disabled="locked"
+                :aria-pressed="filter==='video'" @click="setFilter('video')">仅看视频候选 <span>{{ videoRows.length }}</span></button>
       </nav>
       <section v-if="filtered.length" class="zx-split" :class="{chosen: mobileDetail}">
         <div class="zx-list" aria-label="待确认列表">
@@ -67,9 +69,10 @@ import apiClient from '@/api/client'
 
 const ZhixingInboxDetail = defineAsyncComponent(() => import('@/components/ZhixingInboxDetail.vue'))
 const filters = {all:'全部',sync:'图谱版本',candidate:'候选规则',optimize:'规则优化',retire:'规则淘汰'}
-type Filter = keyof typeof filters
-type Kind = Exclude<Filter,'all'>
+type Filter = keyof typeof filters | 'video'
+type Kind = Exclude<Filter,'all'|'video'>
 interface Item {
+  origin?:'video'
   kind:Kind; id:string; key:string; token:string; title:string; scope:string; summary:string
 }
 interface Page {items:Item[]; warnings:string[]}
@@ -97,7 +100,8 @@ const selectedKey = ref('')
 const dialog = ref<HTMLDialogElement>()
 const pane = ref<HTMLElement>()
 const problem = computed(()=>!!error.value || !!warnings.value.length)
-const filtered = computed(()=>filter.value==='all' ? items.value : items.value.filter(i=>i.kind===filter.value))
+const videoRows = computed(()=>items.value.filter(i=>i.kind==='candidate' && i.origin==='video'))
+const filtered = computed(()=>filter.value==='all' ? items.value : filter.value==='video' ? videoRows.value : items.value.filter(i=>i.kind===filter.value))
 const selected = computed(()=>filtered.value.find(i=>i.key===selectedKey.value) || filtered.value[0])
 const count = computed(()=>items.value.length)
 const total = (kind:Filter)=>kind==='all' ? count.value : items.value.filter(i=>i.kind===kind).length
@@ -128,11 +132,12 @@ function silence() {
   alerts.value=[]
 }
 function markRead() {
-  const ids=items.value.map(i=>i.key)
+  const ids=filtered.value.map(i=>i.key)
   remember('opened',ids)
   remember('notified',ids)
   silence()
-  unread.value=false
+  const read=remembered('opened')
+  unread.value=items.value.some(i=>!read.has(i.key))
 }
 function announce() {
   alerts.value=alerts.value.filter(a=>items.value.some(i=>i.key===a.key))
@@ -140,7 +145,7 @@ function announce() {
   unread.value=items.value.some(i=>!read.has(i.key))
   if (document.visibilityState==='hidden') return
   if (opened.value) {
-    if (unread.value && !notice.value) notice.value='有新的待确认事项，请查看更新后的列表。'
+    if (unread.value && !notice.value) notice.value=filter.value==='all' ? '有新的待确认事项，请查看更新后的列表。' : '已筛选待确认事项，点击「全部」可以查看完整列表。'
     markRead()
     return
   }
@@ -159,6 +164,7 @@ function resetPane() {
 function setFilter(kind:Filter) {
   if (locked.value) return
   filter.value=kind
+  if (opened.value) markRead()
   selectedKey.value=''
   mobileDetail.value=false
   resetPane()
@@ -175,8 +181,7 @@ function open() {
   if (!valid() || opened.value) return
   notice.value=''
   opened.value=true
-  setFilter('all')
-  markRead()
+  setFilter(onLink() && route.query.source==='video' ? 'video' : 'all')
   void nextTick(()=>{
     if (opened.value && dialog.value && !dialog.value.open) dialog.value.showModal()
   })
@@ -189,6 +194,7 @@ function close() {
   if (onLink()) {
     const query={...route.query}
     delete query.confirm
+    if (query.source==='video') delete query.source
     void router.replace({path:route.path,query})
   }
 }

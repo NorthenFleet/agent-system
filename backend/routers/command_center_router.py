@@ -9,17 +9,18 @@ import os
 import re
 import sqlite3
 import uuid
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query, Request
 from pydantic import BaseModel, Field
-from fastapi.responses import Response
+from fastapi.responses import Response, FileResponse
 from urllib.parse import quote
 from services.mission_artifact_reader import read_artifact
 
 from database import get_db
 from routers.auth_router import get_current_user, require_role, get_user_service
 from services import zhixing_rules, zhixing_receipts, zhixing_sync
+from services import zhixing_video_stream as video_stream
 from services.agent_capability_registry import agent_capability_registry
 from services.zhixing_guidance import guidance_catalog
 from services.zhixing_receipts import receipt_view
@@ -717,6 +718,85 @@ def command_center_workflow_runtime(_user: dict = Depends(get_current_user)):
     return command_center_service.workflow_runtime_status()
 
 
+class RemoteProbeRequest(BaseModel):
+    model_config = {"extra":"forbid","strict":True}
+    request_id: str = Field(min_length=8,max_length=100,pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]+$")
+    node_id: str = Field(min_length=1,max_length=128,pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
+    tailscale_id: str = Field(min_length=2,max_length=255,pattern=r"^n[A-Za-z0-9]+$")
+
+
+def _remote_user(user=Depends(get_current_user), db=Depends(get_db), svc=Depends(get_user_service)):
+    from services.auth_settings_service import is_login_enabled
+    uid = _profile_user_id(user)
+    if (not is_login_enabled(db) or user.get("auth_mode") == "development"
+            or user.get("type") not in (None,"access") or not _is_admin(user)
+            or not re.fullmatch(r"[1-9][0-9]{0,17}",uid)):
+        return None
+    account = svc.get_active_user_by_id(int(uid))
+    if (not account or not account.is_active or str(account.id)!=uid
+            or account.role!="admin" or account.username!=user.get("username")):
+        return None
+    return user
+
+
+@router.get("/api/v3/command-center/remote-execution")
+def remote_readiness(response: Response, admin=Depends(_remote_user), db=Depends(get_db)):
+    from services.cluster_admission import admission
+    from services.cluster_inventory_service import ClusterInventoryService
+    from services.auth_settings_service import is_login_enabled
+    response.headers["Cache-Control"]="no-store"
+    enabled = is_login_enabled(db)
+    if not admin:
+        return {"enabled":False,"nodes":[], "blockers":[
+            "administrator_required" if enabled else "production_login_required"]}
+    return admission(ClusterInventoryService(db).snapshot(),login_required=enabled,principal=admin)[0]
+
+
+def _remote_pilot(admin=Depends(_remote_user), db=Depends(get_db)):
+    if not admin:
+        raise HTTPException(403, "仅限正式登录的有效管理员执行只读检查")
+    from services.cluster_inventory_service import ClusterInventoryService
+    from services.auth_settings_service import is_login_enabled
+    from services.cluster_pilot import RemotePilot
+    def snapshot():
+        if db is not None:
+            db.expire_all()
+        return ClusterInventoryService(db).snapshot()
+    return RemotePilot(command_center_service, admin, snapshot, lambda: is_login_enabled(db))
+
+
+def _remote_error(exc):
+    if isinstance(exc, MissionNotFound):
+        return HTTPException(404,"未找到当前用户的任务")
+    return HTTPException(409,"节点、请求、审批或执行状态已变化，请刷新后核对原任务")
+
+
+@router.post("/api/v3/command-center/remote-execution/plan",status_code=201)
+def create_remote_plan(body: RemoteProbeRequest,pilot=Depends(_remote_pilot)):
+    from services.cluster_execution import OperationRequest
+    try:
+        return pilot.plan(OperationRequest(**body.model_dump(),operation="host.info"))
+    except (ValueError,CommandCenterError) as exc:
+        raise _remote_error(exc) from exc
+
+
+class RemoteDispatchRequest(BaseModel):
+    model_config = {"extra":"forbid","strict":True}
+    approval_id: str = Field("",max_length=128)
+    contract_hash: str = Field("",max_length=64)
+
+
+@router.post("/api/v3/command-center/missions/{mission_id}/steps/{step_id}/remote-execute")
+def execute_remote_step(mission_id:str, step_id:str, body:RemoteDispatchRequest | None=None,
+                        pilot=Depends(_remote_pilot)):
+    from services.work_run_service import WorkRunError
+    try:
+        grant = (body.approval_id,body.contract_hash) if body else ("","")
+        return pilot.execute(mission_id,step_id,grant)
+    except (ValueError,CommandCenterError,WorkRunError) as exc:
+        raise _remote_error(exc) from exc
+
+
 @router.get("/api/v3/command-center/task-workbench")
 def task_workbench(
     status: str = Query("", description="按 mission 状态筛选"),
@@ -827,6 +907,8 @@ def _inbox_rule(rule):
     if rule["state"] == "pending":
         kind, token = "candidate", rule["token"]
         summary = f"同类任务共 {int(rule['total'])} 项，其中 {int(rule['count'])} 项有相同记录。"
+        if rule.get("video"):
+            summary = f"视频经验 · {rule['video']['span']} · {rule['video']['title']}"
     else:
         impact = rule.get("impact") or {}
         kind = impact.get("recommendation")
@@ -839,7 +921,10 @@ def _inbox_rule(rule):
         summary = f"对比启用前 {before} 项和启用后 {after} 项任务，建议{action}规则。"
     rid, token = _inbox_digest(rule["id"]), _inbox_digest(token)
     key = hashlib.sha256(f"{kind}:{rid}:{token}".encode()).hexdigest()
-    return dict(kind=kind, id=rid, token=token, key=key, title=rule["title"][:80], summary=summary)
+    item = dict(kind=kind, id=rid, token=token, key=key, title=rule["title"][:80], summary=summary)
+    if kind == "candidate" and rule.get("video"):
+        item["origin"] = "video"
+    return item
 
 
 def _inbox_rules(owner, warnings):
@@ -934,6 +1019,148 @@ def graph_rule_list(response: Response, user: dict = Depends(_rule_owner)):
     view["guidance_pending"] = zhixing_sync.pending()
     view["requires_login"] = user.get("auth_mode") not in (None,"authenticated")
     return view
+
+
+_VIDEO_HEADERS = {"Cache-Control":"private, no-store", "Vary":"Authorization",
+                  "X-Content-Type-Options":"nosniff", "Cross-Origin-Resource-Policy":"same-origin"}
+
+
+def _library_projects():
+    try:
+        return {str(p["id"]): str(p["name"]) for p in command_center_service._list_projects()
+                if p.get("id") and p.get("name")}
+    except Exception:
+        # The private archive retains project names even when the workspace is offline.
+        return {}
+
+
+@router.get("/api/v3/command-center/zhixing/guidance-evidence")
+def graph_guidance_evidence(response: Response, mission_id: str = Query("", max_length=200),
+                            project_id: str = Query("", max_length=200),
+                            plan_version: Optional[int] = Query(None, ge=0, le=2147483647),
+                            user: dict = Depends(_rule_owner)):
+    from services.zhixing_evidence import guidance_evidence
+    response.headers.update(_VIDEO_HEADERS)
+    if not mission_id and (not project_id or plan_version is not None):
+        raise HTTPException(status_code=422, detail="请指定项目或执行任务", headers=_VIDEO_HEADERS)
+    with command_center_service.connect() as conn:
+        if getattr(command_center_service.repository, "backend", "") == "postgresql":
+            conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        elif not conn.in_transaction:
+            conn.execute("BEGIN")
+        view = guidance_evidence(conn, _profile_user_id(user), project_id, mission_id, plan_version)
+    if view is None:
+        raise HTTPException(status_code=404, detail="找不到本账号的对应任务版本", headers=_VIDEO_HEADERS)
+    return view
+
+
+@router.get("/api/v3/command-center/zhixing/videos")
+def video_library(response: Response, q: str = Query("",max_length=240), domain: str = Query("",max_length=40),
+                  project: str = Query("",max_length=400), rule: str = Query("",max_length=400),
+                  offset: int = Query(0,ge=0), limit: int = Query(30,ge=1,le=60),
+                  user: dict = Depends(_rule_owner)):
+    from services import zhixing_video_library as library
+    response.headers.update(_VIDEO_HEADERS)
+    return library.catalog(zhixing_receipts.STORE, _profile_user_id(user), _library_projects(),
+                           q=q, domain=domain, project=project, rule=rule, offset=offset, limit=limit)
+
+
+@router.get("/api/v3/command-center/zhixing/videos/{sha256}")
+def video_library_item(sha256: str, response: Response, user: dict = Depends(_rule_owner)):
+    from services import zhixing_video_library as library
+    response.headers.update(_VIDEO_HEADERS)
+    try:
+        return library.detail(zhixing_receipts.STORE, _profile_user_id(user), _library_projects(), sha256)
+    except (ValueError, OSError, KeyError, TypeError):
+        raise HTTPException(status_code=404,detail="找不到这份视频归档",headers=_VIDEO_HEADERS)
+
+
+@router.get("/api/v3/command-center/zhixing/videos/{sha256}/{asset}")
+def video_library_media(sha256: str, asset: str, user: dict = Depends(_rule_owner)):
+    from services import zhixing_video_playback as media
+    try:
+        read, mime = {"cover":(media.cover, "image/jpeg"), "play":(media.prepare, "video/mp4"),
+                      "original":(media.original, "application/octet-stream")}[asset]
+        path = read(zhixing_receipts.STORE, _profile_user_id(user), sha256)
+    except (ValueError, OSError, KeyError, TypeError):
+        raise HTTPException(status_code=404,detail="视频暂不可用",headers=_VIDEO_HEADERS)
+    return FileResponse(path, media_type=mime, headers=_VIDEO_HEADERS,
+                        filename="original"+path.suffix if asset=="original" else None)
+
+
+def _video_for_rule(rule_id, user, *, clip):
+    from services import zhixing_video_archive
+    try:
+        return zhixing_video_archive.lookup(zhixing_receipts.STORE, _profile_user_id(user), rule_id, clip=clip)
+    except (OSError, ValueError, KeyError, TypeError, sqlite3.Error, zhixing_rules.RulesUnavailable):
+        raise HTTPException(status_code=404,detail="对应视频片段或分析暂不可用",headers=_VIDEO_HEADERS)
+
+
+@router.get("/api/v3/command-center/zhixing/rules/{rule_id}/video")
+def graph_video_review(rule_id: str, response: Response, user: dict = Depends(_rule_owner)):
+    response.headers.update(_VIDEO_HEADERS)
+    return _video_for_rule(rule_id,user,clip=False)
+
+
+@router.get("/api/v3/command-center/zhixing/rules/{rule_id}/video/clip")
+def graph_video_clip(rule_id: str, user: dict = Depends(_rule_owner)):
+    path=_video_for_rule(rule_id,user,clip=True)
+    return FileResponse(path,media_type="video/mp4",headers=_VIDEO_HEADERS)
+
+
+class VideoStreamRequest(BaseModel):
+    model_config = {"extra":"forbid"}
+    quality: Literal["smooth","full","clip"] = "smooth"
+    rule_id: str = Field(default="", pattern="^(?:[a-f0-9]{64})?$")
+
+
+@router.post("/api/v3/command-center/zhixing/videos/{sha256}/stream")
+def start_video_stream(sha256: str, body: VideoStreamRequest, request: Request, response: Response,
+                       user: dict = Depends(_rule_owner)):
+    from services import zhixing_video_playback as media
+    video_stream.same_origin(request)
+    if (body.quality=="clip") != bool(body.rule_id):
+        raise HTTPException(422,"请选择片段对应的规则",headers=video_stream.HEADERS)
+    if body.rule_id:
+        metadata = _video_for_rule(body.rule_id,user,clip=False)
+        if metadata["sha256"] != sha256 or not metadata["playable"]:
+            raise HTTPException(404,"原片与规则不匹配或片段暂不可用",headers=video_stream.HEADERS)
+    else:
+        try:
+            media.original(zhixing_receipts.STORE, _profile_user_id(user), sha256)
+        except (ValueError, OSError, KeyError, TypeError):
+            raise HTTPException(404,"原片暂不可用",headers=video_stream.HEADERS)
+    return video_stream.issue(request,response,sha256,body.quality,body.rule_id)
+
+
+@router.post(video_stream.PREFIX+"{key}/renew")
+def renew_video_stream(key: str, request: Request, response: Response, user: dict = Depends(_rule_owner)):
+    item = video_stream.resolve(key,request)
+    return video_stream.issue(request,response,item.sha256,item.quality,item.rule_id,renew=key)
+
+
+@router.delete(video_stream.PREFIX+"{key}")
+def release_video_stream(key: str, request: Request):
+    return video_stream.close(key,request)
+
+
+@router.api_route(video_stream.PREFIX+"{key}", methods=["GET","HEAD"])
+def read_video_stream(key: str, request: Request, db=Depends(get_db,scope="function")):
+    """Only the path-scoped cookie and an active owner session authorize Range requests."""
+    from services import zhixing_video_playback as media
+    item = video_stream.resolve(key,request)
+    user = _rule_owner(get_current_user(item.authorization,db),get_user_service(db))
+    if item.quality=="clip":
+        path = _video_for_rule(item.rule_id,user,clip=True)
+    else:
+        try:
+            render = media.smooth if item.quality=="smooth" else media.prepare
+            path = render(zhixing_receipts.STORE,_profile_user_id(user),item.sha256)
+        except (ValueError, OSError, KeyError, TypeError):
+            raise HTTPException(404,"播放副本暂不可用",headers=video_stream.HEADERS)
+    response = FileResponse(path,media_type="video/mp4",headers=video_stream.HEADERS)
+    response.chunk_size = 16 * 1024
+    return response
 
 
 @router.post("/api/v3/command-center/zhixing/rules/{rule_id}/decision")
@@ -1086,9 +1313,14 @@ def approve_mission_step(
     step_id: str,
     body: StepApprovalDecisionRequest,
     user: dict = Depends(require_role("admin")),
+    db=Depends(get_db), svc=Depends(get_user_service),
 ):
     try:
-        _assert_mission_access(mission_id, user)
+        mission = command_center_service.get_mission(mission_id, owner_user_id=_owner_scope(user))
+        if mission.get("remote_executions") and (
+            str(mission["owner_user_id"]) != _profile_user_id(user) or not _remote_user(user,db,svc)
+        ):
+            raise HTTPException(403,"只读检查需要原管理员正式登录后批准")
         return command_center_service.decide_step_approval(
             mission_id,
             step_id,
